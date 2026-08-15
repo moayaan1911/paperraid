@@ -1,0 +1,41 @@
+{
+  "name": "paperraid",
+  "version": "0.1.7",
+  "description": "Agent-native pre-review swarm MCP server. Raid your paper before the reviewers do.",
+  "type": "module",
+  "bin": {
+    "paperraid-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "sample_output",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build",
+    "test": "node --test dist/test/extract-test.js dist/test/personas-test.js dist/test/findings-test.js dist/test/report-test.js dist/test/server-test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mcp",
+    "research",
+    "paper",
+    "review",
+    "academic",
+    "agent"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "pdf-parse": "^2.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "@types/pdf-parse": "^1.1.5",
+    "typescript": "^7.0.2"
+  }
+}

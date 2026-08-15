@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# npm
+*.tgz
+.npmrc
+
+# video build artifacts (source in video/src stays)
+video/node_modules/
+video/out/
+video/public/*.mp3
+
+# internal agent instructions (never public)
+AGENTS.md
+
+# OS
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+npm-debug.log*
