@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 
-export const USER_AGENT = "paperraid/1.0.0 (https://github.com/moayaan1911/paperraid)";
+export const USER_AGENT = "paperraid/1.0.0 (https://github.com/moayaan1911/paperraid; mailto:moayaan.eth@gmail.com)";
 
 export class HttpError extends Error {
   status: number;

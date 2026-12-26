@@ -53,6 +53,8 @@ export interface Reference {
   eprint?: string;
   /** Registration agency that resolved the DOI, if any. */
   agency?: "crossref" | "datacite";
+  /** DOI found by title search when the entry carried none. */
+  resolved_doi?: string;
   status: ReferenceStatus;
   note?: string;
 }

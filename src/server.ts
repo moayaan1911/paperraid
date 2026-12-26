@@ -4,6 +4,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerLoadPaper } from "./tools/load_paper.js";
+import { registerCheckReferences } from "./tools/check_references.js";
 
 export const SERVER_NAME = "paperraid";
 export const SERVER_VERSION = "1.0.0";
@@ -18,6 +19,7 @@ export function createServer(): McpServer {
   });
 
   registerLoadPaper(server);
+  registerCheckReferences(server);
 
   return server;
 }

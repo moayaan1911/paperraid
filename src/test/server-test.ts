@@ -34,9 +34,10 @@ test("server boots, lists load_paper, and the tool loads a fixture paper", async
 
   await client.connect(transport);
 
+  try {
   const tools = await client.listTools();
   const prompts = await client.listPrompts();
-  assert.deepEqual(tools.tools.map((t) => t.name), ["load_paper"]);
+  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ["check_references", "load_paper"]);
   assert.equal(prompts.prompts.length, 0);
 
   const result = await client.callTool({
@@ -52,5 +53,12 @@ test("server boots, lists load_paper, and the tool loads a fixture paper", async
   assert.deepEqual(summary.listed_not_cited, ["unused2022"]);
   assert.deepEqual(summary.notes, []);
 
-  await client.close();
+  const missing = await client.callTool({
+    name: "check_references",
+    arguments: { session_id: "no-such-session" },
+  });
+  assert.equal(missing.isError, true);
+  } finally {
+    await client.close();
+  }
 });
