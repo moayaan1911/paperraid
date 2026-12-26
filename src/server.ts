@@ -3,6 +3,7 @@
  * @author moayaan.eth
  */
 import { McpServer } from "@modelcontextprotocol/server";
+import { registerLoadPaper } from "./tools/load_paper.js";
 
 export const SERVER_NAME = "paperraid";
 export const SERVER_VERSION = "1.0.0";
@@ -15,6 +16,8 @@ export function createServer(): McpServer {
     name: SERVER_NAME,
     version: SERVER_VERSION,
   });
+
+  registerLoadPaper(server);
 
   return server;
 }

@@ -47,6 +47,10 @@ export interface Reference {
   authors?: string[];
   year?: number;
   doi?: string;
+  /** URL from the entry, for web references that have no DOI. */
+  url?: string;
+  /** arXiv id (or other preprint id) when the entry carries one. */
+  eprint?: string;
   /** Registration agency that resolved the DOI, if any. */
   agency?: "crossref" | "datacite";
   status: ReferenceStatus;
