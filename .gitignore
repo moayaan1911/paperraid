@@ -8,13 +8,13 @@ dist/
 *.tgz
 .npmrc
 
-# video build artifacts (source in video/src stays)
-video/node_modules/
-video/out/
-video/public/*.mp3
-
 # internal agent instructions (never public)
 AGENTS.md
+
+# research, screenshots, demo video (hidden from git)
+.research/
+.shots/
+.demovideo/
 
 # OS
 .DS_Store
