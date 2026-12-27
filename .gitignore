@@ -8,6 +8,9 @@ dist/
 *.tgz
 .npmrc
 
+# local environment (contact email for free APIs)
+.env
+
 # internal agent instructions (never public)
 AGENTS.md
 

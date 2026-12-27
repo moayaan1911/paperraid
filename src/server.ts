@@ -5,6 +5,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { registerLoadPaper } from "./tools/load_paper.js";
 import { registerCheckReferences } from "./tools/check_references.js";
+import { registerFetchEvidence } from "./tools/fetch_evidence.js";
+import { registerRecordFinding } from "./tools/record_finding.js";
 
 export const SERVER_NAME = "paperraid";
 export const SERVER_VERSION = "1.0.0";
@@ -20,6 +22,8 @@ export function createServer(): McpServer {
 
   registerLoadPaper(server);
   registerCheckReferences(server);
+  registerFetchEvidence(server);
+  registerRecordFinding(server);
 
   return server;
 }

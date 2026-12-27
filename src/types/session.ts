@@ -94,6 +94,8 @@ export interface Evidence {
   verdict: EvidenceVerdict;
   checked_at: string;
   draft_version: number;
+  /** Why no passage was found, or what the fetch covered, when that matters. */
+  note?: string;
 }
 
 export interface Finding {
