@@ -107,19 +107,19 @@ function parseFields(text: string): Record<string, string> {
 
   while (i < text.length) {
     // Field name
-    while (i < text.length && /[\s,]/.test(text[i])) i += 1;
+    while (i < text.length && /[\s,]/.test(text.charAt(i))) i += 1;
     if (i >= text.length) break;
     const nameStart = i;
-    while (i < text.length && /[A-Za-z0-9_-]/.test(text[i])) i += 1;
+    while (i < text.length && /[A-Za-z0-9_-]/.test(text.charAt(i))) i += 1;
     const name = text.slice(nameStart, i).toLowerCase();
     if (!name) {
       i += 1;
       continue;
     }
-    while (i < text.length && /\s/.test(text[i])) i += 1;
+    while (i < text.length && /\s/.test(text.charAt(i))) i += 1;
     if (text[i] !== "=") continue;
     i += 1;
-    while (i < text.length && /\s/.test(text[i])) i += 1;
+    while (i < text.length && /\s/.test(text.charAt(i))) i += 1;
 
     let value = "";
     if (text[i] === "{") {

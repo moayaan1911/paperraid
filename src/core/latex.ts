@@ -194,10 +194,12 @@ export function findHeadings(tex: string): HeadingMatch[] {
     const open = start + m[0].length;
     const group = readBracedGroup(tex, open);
     if (!group) continue;
+    const level = m[1];
+    if (!level) continue;
     headings.push({
       start,
       end: group.next,
-      level: m[1],
+      level,
       name: group.value.replace(/\s+/g, " ").trim(),
     });
   }
@@ -223,7 +225,8 @@ export function extractSections(tex: string): TexSection[] {
 
   for (let i = 0; i < headings.length; i += 1) {
     const h = headings[i];
-    const nextStart = i + 1 < headings.length ? headings[i + 1].start : tex.length;
+    if (!h) continue;
+    const nextStart = headings[i + 1]?.start ?? tex.length;
     sections.push({
       name: h.name,
       text: tex.slice(h.end, nextStart).trim(),
@@ -243,7 +246,7 @@ export function extractSections(tex: string): TexSection[] {
 export function findCitations(text: string): Array<{ keys: string[]; offset: number }> {
   const found: Array<{ keys: string[]; offset: number }> = [];
   for (const m of text.matchAll(CITE_RE)) {
-    const keys = m[4]
+    const keys = (m[4] ?? "")
       .split(",")
       .map((k) => k.trim())
       .filter((k) => k.length > 0 && k !== "*");
@@ -279,7 +282,7 @@ export function extractCitations(tex: string, sections: TexSection[]): { citatio
 
   const nociteRe = /\\nocite\s*\{([^}]*)\}/g;
   for (const m of tex.matchAll(nociteRe)) {
-    const raw = m[1].trim();
+    const raw = (m[1] ?? "").trim();
     if (raw === "*") {
       nocite_all = true;
       continue;

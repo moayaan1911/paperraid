@@ -56,7 +56,7 @@ const BIB = `@article{smith2024,
 
 test("stripComments removes comments but keeps escaped percent", () => {
   const out = stripComments("keep 100\\% of this % drop this\nnext line");
-  assert.equal(out.split("\n")[0].trim(), "keep 100\\% of this");
+  assert.equal((out.split("\n")[0] ?? "").trim(), "keep 100\\% of this");
   assert.doesNotMatch(out, /drop this/);
   assert.match(out, /next line/);
 });
@@ -66,8 +66,8 @@ test("parseTex finds sections and every cite command, ignores commented cites", 
   assert.deepEqual(parsed.sections.map((s) => s.name), ["Introduction", "Method"]);
   const keys = parsed.citations.map((c) => c.ref_id);
   assert.deepEqual(keys, ["smith2024", "jones2023", "missing2020", "smith2024", "old1999"]);
-  assert.equal(parsed.citations[0].section, "Introduction");
-  assert.equal(parsed.citations[3].section, "Method");
+  assert.equal(parsed.citations[0]!.section, "Introduction");
+  assert.equal(parsed.citations[3]!.section, "Method");
   assert.equal(parsed.nocite_all, false);
   assert.equal(findCitations(parsed.body).length, 4);
 });
@@ -100,7 +100,7 @@ test("loadFromTex builds claims, saves draft 1 and reports both mismatch directi
   assert.deepEqual(s.listed_not_cited, ["unused2022"]);
   assert.equal(s.references_without_identifier, 1);
   assert.equal(result.session.drafts.length, 1);
-  assert.match(result.session.drafts[0].hash ?? "", /^[0-9a-f]{64}$/);
+  assert.match(result.session.drafts[0]!.hash ?? "", /^[0-9a-f]{64}$/);
 
   const second = loadFromTex({ tex: TEX, bib: BIB, session_id: s.session_id });
   assert.equal(second.summary.draft_version, 2);
@@ -113,8 +113,8 @@ test("parseThebibliography reads bibitem keys when no .bib is given", () => {
 \end{thebibliography}`;
   const refs = parseThebibliography(bibitems);
   assert.deepEqual(refs.map((r) => r.id), ["a2020", "b2021"]);
-  assert.equal(refs[0].doi, "10.1000/aaa");
-  assert.equal(refs[1].url, "https://example.com/b");
+  assert.equal(refs[0]!.doi, "10.1000/aaa");
+  assert.equal(refs[1]!.url, "https://example.com/b");
 });
 
 test("nocite all suppresses the listed-not-cited list", () => {

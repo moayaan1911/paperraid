@@ -252,8 +252,8 @@ test("session summary counts rows, skips checked refs and filters by ids", async
   assert.equal(summary.checked, 3);
   assert.equal(summary.found, 1);
   assert.equal(summary.not_found, 2);
-  assert.equal(session.references[0].status, "found");
-  assert.equal(session.references[1].status, "not_found");
+  assert.equal(session.references[0]!.status, "found");
+  assert.equal(session.references[1]!.status, "not_found");
 
   const again = await checkReferences(session);
   assert.equal(again.checked, 0);
@@ -261,7 +261,7 @@ test("session summary counts rows, skips checked refs and filters by ids", async
 
   const rechecked = await checkReferences(session, { ids: ["s2"], recheck: true });
   assert.equal(rechecked.checked, 1);
-  assert.equal(rechecked.rows[0].id, "s2");
+  assert.equal(rechecked.rows[0]!.id, "s2");
 });
 
 test("DOI trailing punctuation is stripped before lookup", () => {
@@ -318,9 +318,9 @@ test("one failing lookup does not abort the rest of the session", async () => {
   ];
   const summary = await checkReferences(session);
   assert.equal(summary.rows.length, 2);
-  assert.equal(summary.rows[0].status, "unchecked");
-  assert.match(summary.rows[0].note, /lookup failed, retry later/);
-  assert.equal(summary.rows[1].status, "found");
+  assert.equal(summary.rows[0]!.status, "unchecked");
+  assert.match(summary.rows[0]!.note, /lookup failed, retry later/);
+  assert.equal(summary.rows[1]!.status, "found");
   globalThis.fetch = working;
 });
 
@@ -332,7 +332,7 @@ test("a search match stores the resolved DOI on the reference", async () => {
   const session = createSession("sess-s", "S");
   session.references = [{ id: "g", raw: "x", title: "Graph Learning Systems", year: 2021, status: "unchecked" }];
   await checkReferences(session);
-  assert.equal(session.references[0].resolved_doi, "10.1000/bysearch");
+  assert.equal(session.references[0]!.resolved_doi, "10.1000/bysearch");
 });
 
 test("fuzz: odd DOIs and titles never throw and always yield one row per reference", async () => {
@@ -347,7 +347,7 @@ test("fuzz: odd DOIs and titles never throw and always yield one row per referen
   for (let i = 0; i < 25; i += 1) {
     let doi = "10.";
     const len = 2 + Math.floor(rnd() * 18);
-    for (let j = 0; j < len; j += 1) doi += alphabet[Math.floor(rnd() * alphabet.length)];
+    for (let j = 0; j < len; j += 1) doi += alphabet[Math.floor(rnd() * alphabet.length)]!;
     const ref: { id: string; raw: string; doi: string; title?: string; status: "unchecked" } = {
       id: `r${i}`,
       raw: "x",

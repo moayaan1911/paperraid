@@ -9,6 +9,7 @@
   "files": [
     "dist",
     "!dist/test",
+    "!dist/**/*.map",
     "README.md",
     "assets"
   ],
@@ -17,8 +18,10 @@
   },
   "scripts": {
     "build": "tsc",
+    "pretest": "npm run build",
     "prepublishOnly": "npm run build",
-    "test": "node --test dist/test/*.js"
+    "test": "node --test dist/test/*.js",
+    "test:coverage": "node --test --experimental-test-coverage dist/test/*.js"
   },
   "keywords": [
     "mcp",
@@ -31,6 +34,16 @@
     "agent"
   ],
   "license": "MIT",
+  "author": "MD Ayaan Siddiqui <moayaan.eth@gmail.com> (https://moayaan.com)",
+  "homepage": "https://github.com/moayaan1911/paperraid#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moayaan1911/paperraid.git"
+  },
+  "bugs": {
+    "url": "https://github.com/moayaan1911/paperraid/issues"
+  },
+  "mcpName": "io.github.moayaan1911/paperraid",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
     "pdf-parse": "^2.4.5",

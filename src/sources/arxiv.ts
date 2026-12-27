@@ -2,7 +2,7 @@
  * @notice arXiv client for PaperRaid: arXiv id extraction from a reference and full text download through the arXiv HTML view, falling back to the PDF. Requests are paced to one every three seconds, the limit in the arXiv API terms of use.
  * @author moayaan.eth
  */
-import { fetchText } from "../util/http.js";
+import { USER_AGENT, fetchText } from "../util/http.js";
 
 const ARXIV_MIN_INTERVAL_MS = 3_000;
 let lastArxivCall = 0;
@@ -33,10 +33,10 @@ export function arxivIdOf(eprint?: string, doi?: string, url?: string): string |
   if (eprint && /^(\d{4}\.\d{4,5}|[a-z-]+\/\d{7})/i.test(clean(eprint))) return clean(eprint);
 
   const doiMatch = doi ? /^10\.48550\/arxiv\.(.+)$/i.exec(doi.trim()) : null;
-  if (doiMatch) return clean(doiMatch[1]);
+  if (doiMatch?.[1]) return clean(doiMatch[1]);
 
   const urlMatch = url ? /arxiv\.org\/(?:abs|pdf|html)\/([^/?#]+?)(?:v\d+)?(?:\.pdf)?(?:[?#]|$)/i.exec(url) : null;
-  if (urlMatch) return clean(urlMatch[1]);
+  if (urlMatch?.[1]) return clean(urlMatch[1]);
   return undefined;
 }
 
@@ -65,10 +65,13 @@ export async function arxivPdf(arxivId: string): Promise<Uint8Array | null> {
   await paceArxiv();
   try {
     const response = await fetch(`https://arxiv.org/pdf/${encodeURIComponent(arxivId)}`, {
-      headers: { "User-Agent": "paperraid/1.0.0 (https://github.com/moayaan1911/paperraid; mailto:moayaan.eth@gmail.com)" },
+      headers: { "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(60_000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
     return new Uint8Array(await response.arrayBuffer());
   } catch {
     return null;

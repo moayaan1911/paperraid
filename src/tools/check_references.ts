@@ -14,6 +14,29 @@ const inputSchema = z.object({
   recheck: z.boolean().optional().describe("Also re-check references that already have a status"),
 });
 
+const rowSchema = z.object({
+  id: z.string(),
+  status: z.enum(["found", "not_found", "retracted", "mismatch", "unchecked"]),
+  agency: z.enum(["crossref", "datacite"]).optional(),
+  resolved_doi: z.string().optional(),
+  title_similarity: z.number().optional(),
+  year_match: z.boolean().nullable().optional(),
+  authors_match: z.boolean().nullable().optional(),
+  retraction_notice: z.string().optional(),
+  note: z.string(),
+}).loose();
+
+const outputSchema = z.object({
+  session_id: z.string(),
+  checked: z.number(),
+  found: z.number(),
+  mismatch: z.number(),
+  not_found: z.number(),
+  retracted: z.number(),
+  skipped: z.number(),
+  rows: z.array(rowSchema),
+}).loose();
+
 /**
  * Register the check_references tool on the server.
  *
@@ -27,6 +50,14 @@ export function registerCheckReferences(server: McpServer): void {
       description:
         "Resolve every reference in the session: Crossref first, DataCite when Crossref answers 404 (Zenodo and arXiv DOIs), or a title search when the entry has no DOI. Compares title, year and authors with the entry and flags retractions. Writes the status back into the session.",
       inputSchema,
+      outputSchema,
+      annotations: {
+        title: "Check references",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
     },
     async (args) => {
       try {
@@ -45,7 +76,10 @@ export function registerCheckReferences(server: McpServer): void {
         }
         const summary = await checkReferences(session, { ids: args.ids, recheck: args.recheck });
         saveSession(session);
-        return { content: [{ type: "text", text: JSON.stringify(summary, null, 2) }] };
+        return {
+          content: [{ type: "text", text: JSON.stringify(summary) }],
+          structuredContent: summary,
+        };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         return { isError: true, content: [{ type: "text", text: `check_references failed: ${message}` }] };

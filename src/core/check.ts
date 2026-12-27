@@ -102,7 +102,7 @@ export function titleSimilarity(a: string, b: string): number {
 
 function surnameOf(author: string): string {
   const cleaned = author.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  if (cleaned.includes(",")) return cleaned.split(",")[0].replace(/\s+/g, " ").trim();
+  if (cleaned.includes(",")) return (cleaned.split(",")[0] ?? cleaned).replace(/\s+/g, " ").trim();
   const parts = cleaned.split(/\s+/);
   return parts[parts.length - 1] ?? cleaned;
 }
@@ -195,7 +195,7 @@ async function resolveByTitle(title: string, author?: string, year?: number): Pr
 async function retractionFor(doi: string): Promise<string | null> {
   return memo(["retraction", doi], async () => {
     const notices = await crossrefRetractionNotices(doi);
-    return notices.length > 0 ? notices[0].doi : null;
+    return notices.length > 0 ? (notices[0]?.doi ?? null) : null;
   });
 }
 

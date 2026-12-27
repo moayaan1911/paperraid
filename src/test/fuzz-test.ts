@@ -68,7 +68,7 @@ function generatePaper(rand: () => number): Generated {
       sentenceNo += 1;
       const k = 1 + Math.floor(rand() * 3);
       const sentKeys: string[] = [];
-      for (let j = 0; j < k; j += 1) sentKeys.push(pool[Math.floor(rand() * pool.length)]);
+      for (let j = 0; j < k; j += 1) sentKeys.push(pool[Math.floor(rand() * pool.length)]!);
       const command = rand() > 0.7 ? "citep" : rand() > 0.5 ? "citet" : "cite";
       const opts = command === "citep" && rand() > 0.6 ? "[see][p. 3]" : "";
       const keysArg = `{${sentKeys.join(", ")}}`;
@@ -130,7 +130,7 @@ test("fuzz: random garbage never throws and keeps invariants (200 strings)", () 
   for (let i = 0; i < 200; i += 1) {
     let s = "";
     const len = Math.floor(rand() * 120);
-    for (let j = 0; j < len; j += 1) s += alphabet[Math.floor(rand() * alphabet.length)];
+    for (let j = 0; j < len; j += 1) s += alphabet[Math.floor(rand() * alphabet.length)]!;
 
     assert.doesNotThrow(() => parseTex(s));
     assert.doesNotThrow(() => parseBib(s));
@@ -142,8 +142,8 @@ test("fuzz: random garbage never throws and keeps invariants (200 strings)", () 
 
     const spans = splitSentenceSpans(s);
     for (let k = 0; k < spans.length; k += 1) {
-      assert.ok(spans[k].text.length > 0);
-      if (k > 0) assert.ok(spans[k].start >= spans[k - 1].end, "sentence spans overlap");
+      assert.ok(spans[k]!.text.length > 0);
+      if (k > 0) assert.ok(spans[k]!.start >= spans[k - 1]!.end, "sentence spans overlap");
     }
 
     if (s.trim().length === 0) {
@@ -164,11 +164,11 @@ test("bib edge cases: @string is skipped, nested braces kept in title, quoted va
 @misc{k2, title = "Quoted {Title}", year = 2023}`;
   const refs = parseBib(bib);
   assert.deepEqual(refs.map((r) => r.id), ["k1", "k2"]);
-  assert.equal(refs[0].title, "A Nested Deep Title");
-  assert.equal(refs[0].doi, "10.1000/k1");
-  assert.equal(refs[1].title, "Quoted Title");
-  assert.equal(refs[1].year, 2023);
-  assert.equal(refs[1].note, "no DOI, URL or arXiv id in the entry");
+  assert.equal(refs[0]!.title, "A Nested Deep Title");
+  assert.equal(refs[0]!.doi, "10.1000/k1");
+  assert.equal(refs[1]!.title, "Quoted Title");
+  assert.equal(refs[1]!.year, 2023);
+  assert.equal(refs[1]!.note, "no DOI, URL or arXiv id in the entry");
 });
 
 test("a literal double backslash before cite does not count as a citation", () => {
@@ -191,7 +191,7 @@ test("sentence splitter keeps abbreviations inside one sentence", () => {
   const text = "Smith et al. showed this in 2020. A second sentence follows here.";
   const sentences = splitSentenceSpans(text).map((s) => s.text);
   assert.equal(sentences.length, 2);
-  assert.ok(sentences[0].startsWith("Smith et al. showed"));
+  assert.ok(sentences[0]!.startsWith("Smith et al. showed"));
 });
 
 test("PDF text normalisation handles ligatures, soft hyphens and line-break hyphenation", () => {

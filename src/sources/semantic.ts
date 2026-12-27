@@ -1,27 +1,28 @@
 /**
- * @notice Semantic Scholar client for PaperRaid: paper lookup by DOI for an open access PDF link, and the snippet search endpoint used as the last rung of the passage ladder. Free, keyless, 100 requests per 5 minutes shared pool.
+ * @notice Semantic Scholar client for PaperRaid: paper lookup by DOI for an open access PDF link, and the snippet search endpoint used as the last rung of the passage ladder. The snippet search is always pinned to the cited paper, so a snippet from an unrelated paper cannot become its evidence. Free, keyless, 100 requests per 5 minutes shared pool.
  * @author moayaan.eth
  */
-import { fetchJson } from "../util/http.js";
+import * as z from "zod/v4";
+import { fetchJsonValidated } from "../util/http.js";
 
 const BASE = "https://api.semanticscholar.org/graph/v1";
 
-interface S2Paper {
-  paperId?: string;
-  title?: string;
-  openAccessPdf?: { url?: string | null } | null;
-  abstract?: string | null;
-}
+const S2PaperSchema = z.object({
+  paperId: z.string().optional(),
+  title: z.string().optional(),
+  openAccessPdf: z.object({ url: z.string().nullable().optional() }).loose().nullable().optional(),
+  abstract: z.string().nullable().optional(),
+}).loose();
 
-interface S2Snippet {
-  text?: string;
-  snippet?: { text?: string; snippetKind?: string };
-  paper?: { title?: string; corpusId?: string };
-}
+const S2SnippetSchema = z.object({
+  text: z.string().optional(),
+  snippet: z.object({ text: z.string().optional(), snippetKind: z.string().optional() }).loose().optional(),
+  paper: z.object({ title: z.string().optional(), corpusId: z.string().optional() }).loose().optional(),
+}).loose();
 
-interface S2SnippetResponse {
-  data?: S2Snippet[];
-}
+const S2SnippetResponseSchema = z.object({
+  data: z.array(S2SnippetSchema).optional(),
+}).loose();
 
 /**
  * Snippet search hit.
@@ -40,7 +41,7 @@ export interface SnippetHit {
 export async function semanticOpenPdf(doi: string): Promise<string | null> {
   try {
     const fields = "title,openAccessPdf,isOpenAccess";
-    const paper = await fetchJson<S2Paper>(`${BASE}/paper/DOI:${encodeURIComponent(doi)}?fields=${fields}`, {
+    const paper = await fetchJsonValidated(`${BASE}/paper/DOI:${encodeURIComponent(doi)}?fields=${fields}`, S2PaperSchema, {
       timeoutMs: 15_000,
       retries: 0,
     });
@@ -52,16 +53,18 @@ export async function semanticOpenPdf(doi: string): Promise<string | null> {
 }
 
 /**
- * Search Semantic Scholar snippets for text that matches a claim.
+ * Search Semantic Scholar snippets for text that matches a claim, restricted to one cited paper.
  *
  * @param query Claim sentence or its key phrase.
  * @param limit Maximum number of snippets.
+ * @param paperIds Semantic Scholar paper selector, for example `DOI:10.1000/x` or `ARXIV:1706.03762`. Without it the search would run over the whole corpus and the rung is skipped.
  * @returns Snippet hits, empty when the endpoint is rate limited or fails.
  */
-export async function semanticSnippets(query: string, limit = 3): Promise<SnippetHit[]> {
+export async function semanticSnippets(query: string, limit = 3, paperIds?: string): Promise<SnippetHit[]> {
+  if (!paperIds) return [];
   try {
-    const params = new URLSearchParams({ query, limit: String(limit) });
-    const data = await fetchJson<S2SnippetResponse>(`${BASE}/snippet/search?${params.toString()}`, {
+    const params = new URLSearchParams({ query, limit: String(limit), paperIds });
+    const data = await fetchJsonValidated(`${BASE}/snippet/search?${params.toString()}`, S2SnippetResponseSchema, {
       timeoutMs: 15_000,
       retries: 0,
     });

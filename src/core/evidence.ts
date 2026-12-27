@@ -1,29 +1,23 @@
 /**
- * @notice Evidence helpers for PaperRaid: text cleanup, deterministic passage matching, hashing, fetched-text storage and the passage ladder that walks OpenAlex, Unpaywall, arXiv, PMC and Semantic Scholar to find the full text behind a reference.
+ * @notice Evidence helpers for PaperRaid: text cleanup, deterministic passage matching, hashing, fetched-text storage and the passage ladder that walks OpenAlex, Unpaywall, arXiv, PMC and Semantic Scholar to find the full text behind a reference. Outbound downloads are restricted to https, release response bodies on every path, cap the bytes they read and refuse private network addresses.
  * @author moayaan.eth
  */
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { isIP } from "node:net";
 import path from "node:path";
 import { PDFParse } from "pdf-parse";
 import type { Reference } from "../types/session.js";
-import { paperraidHome } from "../util/cache.js";
+import { cacheGet, cacheKey, cacheSet, paperraidHome } from "../util/cache.js";
+import { USER_AGENT } from "../util/http.js";
+import { LIGATURES } from "../util/ligatures.js";
 import { openalexWork } from "../sources/openalex.js";
 import { unpaywallLookup } from "../sources/unpaywall.js";
 import { arxivHtml, arxivIdOf, arxivPdf } from "../sources/arxiv.js";
 import { pmcFullTextXml, pmcIdOf } from "../sources/pmc.js";
 import { semanticOpenPdf, semanticSnippets } from "../sources/semantic.js";
 import { normaliseDoi } from "./check.js";
-
-const LIGATURES: Record<string, string> = {
-  "\uFB00": "ff",
-  "\uFB01": "fi",
-  "\uFB02": "fl",
-  "\uFB03": "ffi",
-  "\uFB04": "ffl",
-  "\uFB05": "st",
-  "\uFB06": "st",
-};
 
 const STOPWORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have", "in", "is", "it",
@@ -51,8 +45,18 @@ export function normaliseText(value: string): string {
     .trim();
 }
 
+function codePointToString(code: number): string {
+  if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return "";
+  if (code >= 0xd800 && code <= 0xdfff) return "";
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return "";
+  }
+}
+
 /**
- * Decode the small set of HTML entities that appear in scholarly pages.
+ * Decode the small set of HTML entities that appear in scholarly pages. Out of range numeric entities are dropped instead of throwing.
  *
  * @param value Text that may carry entities.
  * @returns Decoded text.
@@ -65,8 +69,8 @@ function decodeEntities(value: string): string {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)));
+    .replace(/&#(\d+);/g, (_, code: string) => codePointToString(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => codePointToString(parseInt(code, 16)));
 }
 
 /**
@@ -92,7 +96,7 @@ export function htmlToText(html: string): string {
  */
 export function xmlToText(xml: string): string {
   const body = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(xml);
-  const source = body ? body[1] : xml;
+  const source = body ? (body[1] ?? xml) : xml;
   const withoutBlocks = source
     .replace(/<(ref-list|back|fn-group|table-wrap-foot)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<title[^>]*>([\s\S]*?)<\/title>/gi, "\n$1\n");
@@ -137,6 +141,7 @@ export async function saveFetchedText(text: string): Promise<string> {
  * @returns The text, or null when the file is missing.
  */
 export async function readFetchedText(hash: string): Promise<string | null> {
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
   try {
     return await readFile(path.join(textsDir(), `${hash}.txt`), "utf8");
   } catch {
@@ -218,15 +223,20 @@ export function extractPassages(claimSentence: string, docText: string, limit = 
   return scored.slice(0, limit);
 }
 
+/** Shortest quote the gate will consider, in characters and in words. A single common word is not evidence. */
+const MIN_QUOTE_CHARS = 20;
+const MIN_QUOTE_WORDS = 4;
+
 /**
  * Check that a quote really appears in a fetched document text.
  *
  * Typographic punctuation is folded on both sides before the comparison, so a quote typed with straight
- * quotes still matches a source that prints curly ones, and an en dash matches a hyphen.
+ * quotes still matches a source that prints curly ones, and an en dash matches a hyphen. Quotes shorter
+ * than the minimum length are rejected so a single word cannot pass as evidence.
  *
  * @param quote Quote given by the host agent.
  * @param docText Normalised document text.
- * @returns True when the normalised quote is a substring of the normalised text.
+ * @returns True when the normalised quote is long enough and is a substring of the normalised text.
  */
 export function quoteIsInText(quote: string, docText: string): boolean {
   const fold = (value: string) =>
@@ -238,7 +248,8 @@ export function quoteIsInText(quote: string, docText: string): boolean {
       .replace(/\s+/g, " ")
       .toLowerCase();
   const needle = fold(quote);
-  if (needle.length === 0) return false;
+  if (needle.length < MIN_QUOTE_CHARS) return false;
+  if (needle.split(" ").filter((word) => word.length > 0).length < MIN_QUOTE_WORDS) return false;
   return fold(docText).includes(needle);
 }
 
@@ -249,6 +260,8 @@ export interface FetchedDocument {
   source_id: string;
   url: string;
   text: string;
+  /** Cache key of the stored text, when the reference had an identifier to remember it by. */
+  doc_key?: string | null;
 }
 
 /**
@@ -259,44 +272,213 @@ export interface FetchMiss {
   tried: string[];
 }
 
+const MAX_PDF_BYTES = 40 * 1024 * 1024;
+const MAX_TEXT_CHARS = 5 * 1024 * 1024;
+const DOC_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 async function pdfBytesToText(bytes: Uint8Array): Promise<string> {
   const parser = new PDFParse({ data: Buffer.from(bytes) });
   try {
     const extracted = await parser.getText();
-    return normaliseText(extracted.text ?? "");
+    return normaliseText(extracted.text ?? "").slice(0, MAX_TEXT_CHARS);
   } finally {
     await parser.destroy();
   }
 }
 
-const MAX_PDF_BYTES = 40 * 1024 * 1024;
+/**
+ * Whether a literal IP address is loopback, private, link local, multicast or otherwise not a public internet host.
+ *
+ * @param address IPv4 or IPv6 address.
+ * @returns True when the download should refuse the address.
+ */
+function isPrivateAddress(address: string): boolean {
+  const version = isIP(address);
+  if (version === 4) {
+    const parts = address.split(".").map(Number);
+    const a = parts[0] ?? 0;
+    const b = parts[1] ?? 0;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && (parts[2] ?? 0) === 0) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (version === 6) {
+    const lower = address.toLowerCase();
+    if (lower === "::" || lower === "::1") return true;
+    if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
+    if (lower.startsWith("fe8") || lower.startsWith("fe9") || lower.startsWith("fea") || lower.startsWith("feb")) return true;
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
+    if (mapped?.[1]) return isPrivateAddress(mapped[1]);
+    return false;
+  }
+  return true;
+}
 
-function isHttpUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value);
+function hostAllowedByEnv(hostname: string): boolean {
+  const raw = process.env.PAPERRAID_ALLOWED_HOSTS?.trim();
+  if (!raw) return true;
+  const host = hostname.toLowerCase();
+  return raw
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0)
+    .some((entry) => host === entry.replace(/^\./, "") || host.endsWith(`.${entry.replace(/^\./, "")}`));
+}
+
+/**
+ * Resolve a host name with a short deadline, so a dead resolver cannot stall the ladder.
+ *
+ * @param host Host name to resolve.
+ * @param ms Deadline in milliseconds.
+ * @returns Addresses, or null when the lookup failed or timed out.
+ */
+function lookupWithTimeout(host: string, ms: number): Promise<Array<{ address: string }> | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    timer.unref?.();
+    lookup(host, { all: true, verbatim: true }).then(
+      (addresses) => {
+        clearTimeout(timer);
+        resolve(addresses);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+}
+
+/**
+ * Check that a URL from an API response is safe to download: https only, no local host names, on the optional host allowlist (PAPERRAID_ALLOWED_HOSTS), resolves to public addresses only, and the fetch refuses redirects.
+ *
+ * @param raw Candidate URL from OpenAlex, Unpaywall or Semantic Scholar.
+ * @returns True when the download may proceed.
+ */
+async function isFetchableUrl(raw: string): Promise<boolean> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  if (!host) return false;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+  if (!hostAllowedByEnv(host)) return false;
+  if (isIP(host)) return !isPrivateAddress(host);
+  const addresses = await lookupWithTimeout(host, 2_500);
+  if (!addresses) return false;
+  return addresses.every((entry) => !isPrivateAddress(entry.address));
+}
+
+/**
+ * Read a response body while it is still under the byte cap. The check streams chunk by chunk, so a response without a content-length header cannot be buffered without limit.
+ *
+ * @param response Fetch response.
+ * @param maxBytes Byte cap.
+ * @returns The body bytes, or null when the body is missing, over the cap, or unreadable.
+ */
+async function readBodyCapped(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!response.body) {
+    const whole = new Uint8Array(await response.arrayBuffer());
+    return whole.byteLength > maxBytes ? null : whole;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 async function downloadPdf(url: string): Promise<string | null> {
-  if (!isHttpUrl(url)) return null;
+  if (!(await isFetchableUrl(url))) return null;
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "paperraid/1.0.0 (https://github.com/moayaan1911/paperraid; mailto:moayaan.eth@gmail.com)" },
+      headers: { "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(60_000),
+      redirect: "error",
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
     const type = response.headers.get("content-type") ?? "";
-    if (/text\/html|application\/xhtml/i.test(type)) return null;
+    if (/text\/html|application\/xhtml/i.test(type)) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
 
-    const declared = Number(response.headers.get("content-length"));
-    if (Number.isFinite(declared) && declared > MAX_PDF_BYTES) return null;
-
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_PDF_BYTES) return null;
+    const bytes = await readBodyCapped(response, MAX_PDF_BYTES);
+    if (!bytes) return null;
     // Sniff the header instead of trusting content-type: some repositories serve a PDF as text/plain
     const head = Buffer.from(bytes.subarray(0, 5)).toString("latin1");
     if (!head.startsWith("%PDF-")) return null;
 
     const text = await pdfBytesToText(bytes);
     return text.length >= 200 ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+interface DocManifestEntry {
+  text_hash: string;
+  url: string;
+  source_id: string;
+}
+
+/**
+ * Remember which stored text belongs to a reference, so the next run reads it from disk instead of downloading and parsing the same PDF again.
+ *
+ * @param docKey Cache key from the reference identifier (doi:..., arxiv:..., pmc:..., url:...).
+ * @param doc Fetched document that was stored.
+ * @param hashText sha256 hash of the stored text.
+ */
+export async function rememberDocument(docKey: string | null | undefined, doc: FetchedDocument, hashText: string): Promise<void> {
+  if (!docKey) return;
+  if (!/^[0-9a-f]{64}$/.test(hashText)) return;
+  const entry: DocManifestEntry = { text_hash: hashText, url: doc.url, source_id: doc.source_id };
+  await cacheSet(cacheKey("doc", docKey), JSON.stringify(entry));
+}
+
+async function recallDocument(docKey: string): Promise<FetchedDocument | null> {
+  const cached = await cacheGet(cacheKey("doc", docKey), DOC_CACHE_TTL_MS);
+  if (!cached) return null;
+  try {
+    const parsed = JSON.parse(cached) as Partial<DocManifestEntry>;
+    if (typeof parsed.text_hash !== "string" || typeof parsed.url !== "string" || typeof parsed.source_id !== "string") return null;
+    const text = await readFetchedText(parsed.text_hash);
+    if (!text) return null;
+    return { source_id: parsed.source_id, url: parsed.url, text, doc_key: docKey };
   } catch {
     return null;
   }
@@ -312,7 +494,7 @@ export interface LadderOptions {
 }
 
 /**
- * Walk the passage ladder for one reference: OpenAlex OA PDF, Unpaywall, arXiv HTML then PDF, PMC XML, Semantic Scholar snippet.
+ * Walk the passage ladder for one reference: OpenAlex OA PDF, Unpaywall, arXiv HTML then PDF, PMC XML, Semantic Scholar snippet pinned to the cited paper. A document fetched before is read back from the local text store instead of being downloaded again.
  *
  * @param options Reference, claim sentence and optional contact email.
  * @returns The first document that could be fetched, or a reason plus the rungs that were tried.
@@ -326,6 +508,12 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
   let openalexPdfs: string[] = [];
   let pmcid = pmcIdOf(ref.url);
   let arxivId = arxivIdOf(ref.eprint, doi, ref.url);
+  const docKey = doi ? `doi:${doi}` : arxivId ? `arxiv:${arxivId}` : pmcid ? `pmc:${pmcid}` : ref.url?.trim() ? `url:${ref.url.trim()}` : null;
+
+  if (docKey) {
+    const recalled = await recallDocument(docKey);
+    if (recalled) return recalled;
+  }
 
   if (doi) {
     tried.push("openalex");
@@ -341,7 +529,7 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
     }
     for (const url of openalexPdfs) {
       const text = await downloadPdf(url);
-      if (text) return { source_id: "openalex", url, text };
+      if (text) return { source_id: "openalex", url, text, doc_key: docKey };
     }
 
     if (email) {
@@ -351,7 +539,7 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
         for (const url of record?.pdfUrls ?? []) {
           if (openalexPdfs.includes(url)) continue;
           const text = await downloadPdf(url);
-          if (text) return { source_id: "unpaywall", url, text };
+          if (text) return { source_id: "unpaywall", url, text, doc_key: docKey };
         }
       } catch {
         // Unpaywall failure falls through to arXiv
@@ -361,49 +549,79 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
     }
 
     tried.push("semantic openAccessPdf");
-    const semanticUrl = await semanticOpenPdf(doi);
-    if (semanticUrl && !openalexPdfs.includes(semanticUrl)) {
-      const text = await downloadPdf(semanticUrl);
-      if (text) return { source_id: "semantic", url: semanticUrl, text };
+    try {
+      const semanticUrl = await semanticOpenPdf(doi);
+      if (semanticUrl && !openalexPdfs.includes(semanticUrl)) {
+        const text = await downloadPdf(semanticUrl);
+        if (text) return { source_id: "semantic", url: semanticUrl, text, doc_key: docKey };
+      }
+    } catch {
+      // Semantic Scholar failure falls through to the snippet rung
     }
   }
 
   if (arxivId) {
     tried.push("arxiv html");
-    const html = await arxivHtml(arxivId);
-    if (html) {
-      const text = htmlToText(html);
-      if (text.length >= 500) return { source_id: "arxiv", url: `https://arxiv.org/html/${arxivId}`, text };
+    try {
+      const html = await arxivHtml(arxivId);
+      if (html) {
+        const text = htmlToText(html).slice(0, MAX_TEXT_CHARS);
+        if (text.length >= 500) return { source_id: "arxiv", url: `https://arxiv.org/html/${arxivId}`, text, doc_key: docKey };
+      }
+    } catch {
+      // A page that fails to convert is skipped and the PDF rung still runs
     }
     tried.push("arxiv pdf");
-    const pdf = await arxivPdf(arxivId);
-    if (pdf) {
-      const text = await pdfBytesToText(pdf);
-      if (text.length >= 200) return { source_id: "arxiv", url: `https://arxiv.org/pdf/${arxivId}`, text };
+    try {
+      const pdf = await arxivPdf(arxivId);
+      if (pdf) {
+        const text = await pdfBytesToText(pdf);
+        if (text.length >= 200) return { source_id: "arxiv", url: `https://arxiv.org/pdf/${arxivId}`, text, doc_key: docKey };
+      }
+    } catch {
+      // A PDF that fails to parse is skipped and the next rung still runs
     }
   }
 
   if (pmcid) {
     tried.push("pmc");
-    const xml = await pmcFullTextXml(pmcid);
-    if (xml) {
-      const text = xmlToText(xml);
-      if (text.length >= 500) {
-        return { source_id: "pmc", url: `https://pmc.ncbi.nlm.nih.gov/articles/PMC${pmcid}/`, text };
+    try {
+      const xml = await pmcFullTextXml(pmcid);
+      if (xml) {
+        const text = xmlToText(xml).slice(0, MAX_TEXT_CHARS);
+        if (text.length >= 500) {
+          return { source_id: "pmc", url: `https://pmc.ncbi.nlm.nih.gov/articles/PMC${pmcid}/`, text, doc_key: docKey };
+        }
       }
+    } catch {
+      // PMC XML that fails to convert is skipped
     }
   }
 
-  tried.push("semantic snippet");
-  const snippets = await semanticSnippets(claimSentence.slice(0, 300), 3);
-  const best = snippets.find((hit) => hit.text.length >= 80);
-  if (best) return { source_id: "semantic", url: "https://api.semanticscholar.org/graph/v1/snippet/search", text: normaliseText(best.text) };
+  const paperFilter = doi ? `DOI:${doi}` : arxivId ? `ARXIV:${arxivId}` : pmcid ? `PMCID:${pmcid}` : null;
+  if (paperFilter) {
+    tried.push("semantic snippet");
+    try {
+      const snippets = await semanticSnippets(claimSentence.slice(0, 300), 3, paperFilter);
+      const best = snippets.find((hit) => hit.text.length >= 80);
+      if (best) {
+        return {
+          source_id: "semantic",
+          url: "https://api.semanticscholar.org/graph/v1/snippet/search",
+          text: normaliseText(best.text).slice(0, MAX_TEXT_CHARS),
+          doc_key: docKey,
+        };
+      }
+    } catch {
+      // Snippet search is best effort and never blocks the ladder result
+    }
+  } else {
+    tried.push("semantic snippet (skipped: no DOI, arXiv or PMC id to pin the paper)");
+  }
 
+  const nothingToFollow = !doi && !arxivId && !pmcid && !ref.url;
   return {
-    reason:
-      tried.length === 1 && tried[0].startsWith("semantic snippet")
-        ? "no DOI, arXiv id, PMC id or URL to follow for this reference"
-        : `no open access full text found (tried: ${tried.join(", ")})`,
+    reason: nothingToFollow ? "no DOI, arXiv id, PMC id or URL to follow for this reference" : `no open access full text found (tried: ${tried.join(", ")})`,
     tried,
   };
 }

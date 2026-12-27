@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -55,4 +55,35 @@ export async function cacheGet(key: string, maxAgeMs: number): Promise<string | 
 export async function cacheSet(key: string, value: string): Promise<void> {
   await mkdir(cacheDir(), { recursive: true });
   await writeFile(path.join(cacheDir(), `${key}.txt`), value, "utf8");
+}
+
+/**
+ * Delete files in one directory that are older than the given age.
+ *
+ * @param dir Directory to sweep, ignored when missing.
+ * @param maxAgeMs Files older than this are removed.
+ * @returns Number of files removed.
+ */
+export async function pruneOldFiles(dir: string, maxAgeMs: number): Promise<number> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return 0;
+  }
+  const cutoff = Date.now() - maxAgeMs;
+  let removed = 0;
+  for (const name of names) {
+    const file = path.join(dir, name);
+    try {
+      const info = await stat(file);
+      if (info.isFile() && info.mtimeMs < cutoff) {
+        await unlink(file);
+        removed += 1;
+      }
+    } catch {
+      // A file that vanished or cannot be read is skipped, the sweep is best effort
+    }
+  }
+  return removed;
 }

@@ -2,6 +2,7 @@
  * @notice Session model for PaperRaid. One JSON session file per paper under ~/.paperraid/sessions/<id>.json. Every tool reads and writes the same session so the loop survives across agent turns.
  * @author moayaan.eth
  */
+import * as z from "zod/v4";
 
 export type DraftSource = "human" | "agent" | "mixed";
 
@@ -178,3 +179,122 @@ export function createSession(id: string, title = "", idea = ""): Session {
     reports: {},
   };
 }
+
+/**
+ * Schema for one draft version record. Loose objects tolerate fields added by a newer version.
+ */
+export const DraftSchema = z.object({
+  version: z.number(),
+  path: z.string().optional(),
+  hash: z.string().optional(),
+  created: z.string(),
+  source: z.enum(["human", "agent", "mixed"]),
+}).loose();
+
+/**
+ * Schema for one reference row.
+ */
+export const ReferenceSchema = z.object({
+  id: z.string(),
+  raw: z.string(),
+  title: z.string().optional(),
+  authors: z.array(z.string()).optional(),
+  year: z.number().optional(),
+  doi: z.string().optional(),
+  url: z.string().optional(),
+  eprint: z.string().optional(),
+  agency: z.enum(["crossref", "datacite"]).optional(),
+  resolved_doi: z.string().optional(),
+  status: z.enum(["found", "not_found", "retracted", "mismatch", "unchecked"]),
+  note: z.string().optional(),
+}).loose();
+
+/**
+ * Schema for one claim row.
+ */
+export const ClaimSchema = z.object({
+  id: z.string(),
+  sentence: z.string(),
+  ref_id: z.string().optional(),
+  status: z.enum(["supported", "unsupported", "not_verified", "unchecked"]),
+  draft_version: z.number(),
+  in_tex: z.boolean(),
+}).loose();
+
+/**
+ * Schema for one evidence row of the ledger.
+ */
+export const EvidenceSchema = z.object({
+  claim_id: z.string(),
+  ref_id: z.string(),
+  source_id: z.string(),
+  passage: z.string(),
+  url: z.string(),
+  text_hash: z.string(),
+  verdict: z.enum(["supported", "unsupported", "not_verified"]),
+  checked_at: z.string(),
+  draft_version: z.number(),
+  note: z.string().optional(),
+}).loose();
+
+/**
+ * Schema for a saved session file. Used when a session is read back from disk so a corrupt or hand-edited file fails with a clear message instead of crashing a later tool.
+ */
+export const SessionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  idea: z.string().optional(),
+  input: z.object({
+    tex: z.string().optional(),
+    bib: z.string().optional(),
+    pdf: z.string().optional(),
+  }).loose(),
+  drafts: z.array(DraftSchema),
+  outline: z.array(z.object({ section: z.string(), purpose: z.string() }).loose()),
+  sections: z.array(z.object({
+    name: z.string(),
+    text: z.string(),
+    start_offset: z.number().optional(),
+    end_offset: z.number().optional(),
+  }).loose()),
+  references: z.array(ReferenceSchema),
+  citations: z.array(z.object({
+    ref_id: z.string(),
+    section: z.string().optional(),
+    offset: z.number().optional(),
+  }).loose()),
+  claims: z.array(ClaimSchema),
+  evidence: z.array(EvidenceSchema),
+  findings: z.array(z.object({
+    persona: z.string(),
+    id: z.string(),
+    claim_id: z.string().optional(),
+    severity: z.enum(["critical", "major", "minor"]),
+    quote: z.string(),
+    issue: z.string(),
+    fix: z.string(),
+  }).loose()),
+  prior_work: z.array(z.object({
+    doi: z.string(),
+    title: z.string(),
+    year: z.number().optional(),
+    venue: z.string().optional(),
+    overlap_note: z.string().optional(),
+  }).loose()),
+  venues: z.array(z.object({
+    name: z.string(),
+    fit: z.string().optional(),
+    fee_route: z.string().optional(),
+    deadline_verified: z.string().optional(),
+  }).loose()),
+  ai_use: z.array(z.object({
+    section: z.string(),
+    drafted_by: z.enum(["human", "agent", "mixed"]),
+    verified_count: z.number(),
+    unverified_count: z.number(),
+  }).loose()),
+  reports: z.object({
+    markdown: z.string().optional(),
+    json: z.string().optional(),
+  }).loose(),
+}).loose();

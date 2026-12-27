@@ -1,9 +1,10 @@
 /**
- * @notice Crossref REST client for PaperRaid: DOI lookup, bibliographic title search, and retraction notice lookup. Free, no key, polite pool User-Agent. Crossref is the registration agency for publisher DOIs; Zenodo and arXiv DOIs answer 404 here and are resolved by DataCite instead.
+ * @notice Crossref REST client for PaperRaid: DOI lookup, bibliographic title search, and retraction notice lookup. Free, no key, polite pool User-Agent. Crossref is the registration agency for publisher DOIs; Zenodo and arXiv DOIs answer 404 here and are resolved by DataCite instead. Responses are validated with a schema before they are read.
  * @author moayaan.eth
  */
 
-import { HttpError, fetchJson } from "../util/http.js";
+import * as z from "zod/v4";
+import { HttpError, fetchJsonValidated } from "../util/http.js";
 
 const BASE = "https://api.crossref.org";
 
@@ -36,23 +37,34 @@ export interface RetractionNotice {
   date?: string;
 }
 
-interface CrossrefAuthor {
-  given?: string;
-  family?: string;
-  name?: string;
-}
+const DatePartsSchema = z.object({ "date-parts": z.array(z.array(z.number())).optional() }).loose();
 
-interface CrossrefItem {
-  DOI?: string;
-  title?: string[];
-  "container-title"?: string[];
-  author?: CrossrefAuthor[];
-  type?: string;
-  issued?: { "date-parts"?: number[][] };
-  "published-print"?: { "date-parts"?: number[][] };
-  "published-online"?: { "date-parts"?: number[][] };
-  "update-to"?: Array<{ DOI?: string; type?: string; updated?: { "date-parts"?: number[][] } }>;
-}
+const CrossrefItemSchema = z.object({
+  DOI: z.string().optional(),
+  title: z.array(z.string()).optional(),
+  "container-title": z.array(z.string()).optional(),
+  author: z.array(z.object({
+    given: z.string().optional(),
+    family: z.string().optional(),
+    name: z.string().optional(),
+  }).loose()).optional(),
+  type: z.string().optional(),
+  issued: DatePartsSchema.optional(),
+  "published-print": DatePartsSchema.optional(),
+  "published-online": DatePartsSchema.optional(),
+  "update-to": z.array(z.object({
+    DOI: z.string().optional(),
+    type: z.string().optional(),
+    updated: DatePartsSchema.optional(),
+  }).loose()).optional(),
+}).loose();
+
+const CrossrefSingleSchema = z.object({ message: CrossrefItemSchema.optional() }).loose();
+const CrossrefListSchema = z.object({
+  message: z.object({ items: z.array(CrossrefItemSchema).optional() }).loose().optional(),
+}).loose();
+
+type CrossrefItem = z.infer<typeof CrossrefItemSchema>;
 
 function yearOf(item: CrossrefItem): number | undefined {
   for (const key of ["issued", "published-print", "published-online"] as const) {
@@ -91,7 +103,7 @@ function toMeta(item: CrossrefItem): WorkMeta | null {
  */
 export async function crossrefDoi(doi: string): Promise<WorkMeta | null> {
   try {
-    const data = await fetchJson<{ message?: CrossrefItem }>(`${BASE}/works/${encodeDoiPath(doi)}`);
+    const data = await fetchJsonValidated(`${BASE}/works/${encodeDoiPath(doi)}`, CrossrefSingleSchema);
     return data.message ? toMeta(data.message) : null;
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) return null;
@@ -113,7 +125,7 @@ export async function crossrefSearch(title: string, author?: string, year?: numb
     rows: "5",
   });
   if (year) params.set("filter", `from-pub-date:${year - 1},until-pub-date:${year + 1}`);
-  const data = await fetchJson<{ message?: { items?: CrossrefItem[] } }>(`${BASE}/works?${params.toString()}`);
+  const data = await fetchJsonValidated(`${BASE}/works?${params.toString()}`, CrossrefListSchema);
   const items = data.message?.items ?? [];
   return items.map(toMeta).filter((m): m is WorkMeta => m !== null);
 }
@@ -126,7 +138,7 @@ export async function crossrefSearch(title: string, author?: string, year?: numb
  */
 export async function crossrefRetractionNotices(doi: string): Promise<RetractionNotice[]> {
   const params = new URLSearchParams({ filter: `updates:${doi}`, rows: "5" });
-  const data = await fetchJson<{ message?: { items?: CrossrefItem[] } }>(`${BASE}/works?${params.toString()}`);
+  const data = await fetchJsonValidated(`${BASE}/works?${params.toString()}`, CrossrefListSchema);
   const items = data.message?.items ?? [];
   const notices: RetractionNotice[] = [];
   for (const item of items) {

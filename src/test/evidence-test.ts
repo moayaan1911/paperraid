@@ -112,8 +112,8 @@ test("xmlToText keeps the article body and drops the reference list", () => {
 test("splitTextSentences returns sentences with offsets", () => {
   const sentences = splitTextSentences(PAPER_TEXT);
   assert.ok(sentences.length >= 3);
-  assert.equal(sentences[0].text, "Autonomous agents can settle small payments on chain without a human in the loop.");
-  assert.ok(sentences[0].start >= 0 && sentences[0].end <= PAPER_TEXT.length);
+  assert.equal(sentences[0]!.text, "Autonomous agents can settle small payments on chain without a human in the loop.");
+  assert.ok(sentences[0]!.start >= 0 && sentences[0]!.end <= PAPER_TEXT.length);
 });
 
 test("extractPassages ranks the matching sentence first and is deterministic", () => {
@@ -121,8 +121,8 @@ test("extractPassages ranks the matching sentence first and is deterministic", (
   const first = extractPassages(claim, PAPER_TEXT, 3);
   const second = extractPassages(claim, PAPER_TEXT, 3);
   assert.deepEqual(first, second);
-  assert.match(first[0].passage, /Autonomous agents can settle small payments/);
-  assert.ok(first[0].score > 0.3);
+  assert.match(first[0]!.passage, /Autonomous agents can settle small payments/);
+  assert.ok(first[0]!.score > 0.3);
 });
 
 test("extractPassages returns empty for an unrelated claim or empty input", () => {
@@ -178,9 +178,9 @@ test("ladder: OpenAlex OA PDF wins when the download parses", async () => {
 
 test("ladder: Unpaywall is used when the OpenAlex PDF fails", async () => {
   routes = [
-    { test: (u) => u.includes("api.openalex.org/works/doi:"), status: 200, body: JSON.stringify({ best_oa_location: { pdf_url: "https://broken.example.org/x.pdf" } }) },
-    { test: (u) => u.includes("broken.example.org"), status: 404, body: "gone" },
-    { test: (u) => u.includes("api.unpaywall.org/v2/"), status: 200, body: JSON.stringify({ is_oa: true, best_oa_location: { url_for_pdf: "https://repo.example.org/copy.pdf" } }) },
+    { test: (u) => u.includes("api.openalex.org/works/doi:"), status: 200, body: JSON.stringify({ best_oa_location: { pdf_url: "https://example.org/broken-x.pdf" } }) },
+    { test: (u) => u.includes("broken-x.pdf"), status: 404, body: "gone" },
+    { test: (u) => u.includes("api.unpaywall.org/v2/"), status: 200, body: JSON.stringify({ is_oa: true, best_oa_location: { url_for_pdf: "https://example.org/copy.pdf" } }) },
     { test: (u) => u.endsWith("copy.pdf"), status: 200, body: miniPdf(PDF_LINE), type: "application/pdf" },
   ];
   const result = await fetchDocument({
@@ -277,11 +277,11 @@ test("fetchEvidenceForClaims stores the hash, a top passage and leaves the verdi
   assert.equal(result.checked, 1);
   assert.equal(result.fetched, 1);
   assert.equal(session.evidence.length, 1);
-  assert.equal(session.evidence[0].verdict, "not_verified");
-  assert.equal(session.evidence[0].source_id, "openalex");
-  assert.match(session.evidence[0].passage, /Autonomous agents/);
-  assert.equal(session.evidence[0].text_hash.length, 64);
-  assert.equal(session.claims[0].status, "unchecked");
+  assert.equal(session.evidence[0]!.verdict, "not_verified");
+  assert.equal(session.evidence[0]!.source_id, "openalex");
+  assert.match(session.evidence[0]!.passage, /Autonomous agents/);
+  assert.equal(session.evidence[0]!.text_hash.length, 64);
+  assert.equal(session.claims[0]!.status, "unchecked");
 });
 
 test("fetchEvidenceForClaims marks a paywalled claim not_verified with a reason note", async () => {
@@ -290,9 +290,9 @@ test("fetchEvidenceForClaims marks a paywalled claim not_verified with a reason 
   const result = await fetchEvidenceForClaims(session, [], "moayaan.eth@gmail.com");
   assert.equal(result.fetched, 0);
   assert.equal(session.evidence.length, 1);
-  assert.equal(session.evidence[0].verdict, "not_verified");
-  assert.equal(session.evidence[0].source_id, "none");
-  assert.match(session.evidence[0].note ?? "", /no open access full text found/);
+  assert.equal(session.evidence[0]!.verdict, "not_verified");
+  assert.equal(session.evidence[0]!.source_id, "none");
+  assert.match(session.evidence[0]!.note ?? "", /no open access full text found/);
 });
 
 test("record_finding rejects a planted fake quote", async () => {
@@ -311,7 +311,7 @@ test("record_finding rejects a planted fake quote", async () => {
       }),
     /quote rejected/,
   );
-  assert.equal(session.claims[0].status, "unchecked");
+  assert.equal(session.claims[0]!.status, "unchecked");
 });
 
 test("record_finding accepts a real quote and updates the claim and evidence row", async () => {
@@ -328,7 +328,7 @@ test("record_finding accepts a real quote and updates the claim and evidence row
     issue: "none",
   });
   assert.equal(result.evidence?.verdict, "supported");
-  assert.equal(session.claims[0].status, "supported");
+  assert.equal(session.claims[0]!.status, "supported");
   assert.equal(session.findings.length, 1);
 });
 
@@ -348,8 +348,8 @@ test("record_finding accepts a sentence that is not in the tex yet", async () =>
     verdict: "not_verified",
   });
   assert.equal(result.created_claim, true);
-  assert.equal(session.claims[0].in_tex, false);
-  assert.equal(session.claims[0].status, "not_verified");
+  assert.equal(session.claims[0]!.in_tex, false);
+  assert.equal(session.claims[0]!.status, "not_verified");
 });
 
 test("contactEmail prefers the explicit value then the environment", () => {
@@ -368,7 +368,7 @@ test("fuzz: random strings never throw in the text helpers", () => {
   for (let i = 0; i < 200; i += 1) {
     let s = "";
     const length = Math.floor(Math.random() * 300);
-    for (let j = 0; j < length; j += 1) s += alphabet[Math.floor(Math.random() * alphabet.length)];
+    for (let j = 0; j < length; j += 1) s += alphabet[Math.floor(Math.random() * alphabet.length)]!;
     assert.doesNotThrow(() => normaliseText(s));
     assert.doesNotThrow(() => htmlToText(s));
     assert.doesNotThrow(() => xmlToText(s));
@@ -465,7 +465,7 @@ test("two claims on one reference download the document only once", async () => 
   const pdfCalls = fetchCalls - before;
   assert.ok(pdfCalls <= 3, `expected at most 3 network calls, saw ${pdfCalls}`);
   assert.equal(session.evidence.length, 2);
-  assert.equal(session.evidence[0].text_hash, session.evidence[1].text_hash);
+  assert.equal(session.evidence[0]!.text_hash, session.evidence[1]!.text_hash);
 });
 
 test("invariant: a quote can never be stored without a fetched text", async () => {
@@ -490,11 +490,11 @@ test("invariant: every supported row points at a stored text that really contain
   session.references.push({ id: "r1", raw: "r", title: "t", doi: "10.1000/inv.2", status: "found" });
   session.claims.push({ id: "c1", sentence: "Autonomous agents can settle small payments on chain", ref_id: "r1", status: "unchecked", draft_version: 1, in_tex: true });
   await fetchEvidenceForClaims(session, [], "moayaan.eth@gmail.com");
-  const row = session.evidence[0];
+  const row = session.evidence[0]!;
   await recordFinding(session, { claim_id: "c1", verdict: "supported", quote: row.passage });
-  const text = await readFetchedText(session.evidence[0].text_hash);
+  const text = await readFetchedText(session.evidence[0]!.text_hash);
   assert.ok(text);
-  assert.equal(quoteIsInText(session.evidence[0].passage, text ?? ""), true);
+  assert.equal(quoteIsInText(session.evidence[0]!.passage, text ?? ""), true);
 });
 
 test("fuzz: random quotes are never accepted against a real fetched text", async () => {
@@ -510,10 +510,10 @@ test("fuzz: random quotes are never accepted against a real fetched text", async
   const alphabet = "abcdefghij klmnop.,-%PDF()<>\"'\n";
   for (let i = 0; i < 60; i += 1) {
     let quote = "zz";
-    for (let j = 0; j < 40; j += 1) quote += alphabet[Math.floor(Math.random() * alphabet.length)];
+    for (let j = 0; j < 40; j += 1) quote += alphabet[Math.floor(Math.random() * alphabet.length)]!;
     await assert.rejects(() => recordFinding(session, { claim_id: "c1", verdict: "supported", quote }), /quote rejected/);
   }
-  assert.equal(session.claims[0].status, "unchecked");
+  assert.equal(session.claims[0]!.status, "unchecked");
 });
 
 test("an oversized quote is rejected quickly without scanning whole documents", async () => {

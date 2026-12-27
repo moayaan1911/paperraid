@@ -1,27 +1,35 @@
 /**
- * @notice OpenAlex work lookup for PaperRaid: given a DOI it returns the open access PDF links and the PMC / arXiv ids linked to the work. Free, keyless, polite User-Agent.
+ * @notice OpenAlex work lookup for PaperRaid: given a DOI it returns the open access PDF links and the PMC / arXiv ids linked to the work. Free, keyless, polite User-Agent. The response is validated with a schema before it is read.
  * @author moayaan.eth
  */
-import { HttpError, fetchJson } from "../util/http.js";
+import * as z from "zod/v4";
+import { HttpError, fetchJsonValidated } from "../util/http.js";
 import { cacheGet, cacheKey, cacheSet } from "../util/cache.js";
 import { encodeDoiPath } from "./crossref.js";
 
 const BASE = "https://api.openalex.org";
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
-interface OpenAlexLocation {
-  pdf_url?: string | null;
-  landing_page_url?: string | null;
-  is_oa?: boolean;
-}
+const OpenAlexLocationSchema = z.object({
+  pdf_url: z.string().nullable().optional(),
+  landing_page_url: z.string().nullable().optional(),
+  is_oa: z.boolean().optional(),
+}).loose();
 
-interface OpenAlexWork {
-  id?: string;
-  ids?: { pmcid?: string; arxiv?: string; pmid?: string };
-  open_access?: { is_oa?: boolean; oa_url?: string | null };
-  best_oa_location?: OpenAlexLocation | null;
-  locations?: OpenAlexLocation[];
-}
+const OpenAlexWorkSchema = z.object({
+  id: z.string().optional(),
+  ids: z.object({
+    pmcid: z.string().optional(),
+    arxiv: z.string().optional(),
+    pmid: z.string().optional(),
+  }).loose().optional(),
+  open_access: z.object({
+    is_oa: z.boolean().optional(),
+    oa_url: z.string().nullable().optional(),
+  }).loose().optional(),
+  best_oa_location: OpenAlexLocationSchema.nullable().optional(),
+  locations: z.array(OpenAlexLocationSchema).optional(),
+}).loose();
 
 /**
  * Open access pointers for one work.
@@ -40,13 +48,13 @@ export interface OpenAlexLookup {
 function digitsFromPmcUrl(value?: string | null): string | undefined {
   if (!value) return undefined;
   const match = /(?:pmc\/articles\/|pmc\/)?(?:PMC)?(\d{4,})/i.exec(value);
-  return match ? match[1] : undefined;
+  return match?.[1];
 }
 
 function arxivIdFromUrl(value?: string | null): string | undefined {
   if (!value) return undefined;
   const match = /arxiv\.org\/(?:abs|pdf|html)\/([^/?#]+?)(?:v\d+)?(?:\.pdf)?$/i.exec(value);
-  return match ? match[1] : undefined;
+  return match?.[1];
 }
 
 /**
@@ -66,9 +74,9 @@ export async function openalexWork(doi: string): Promise<OpenAlexLookup | null> 
     }
   }
 
-  let work: OpenAlexWork;
+  let work: z.infer<typeof OpenAlexWorkSchema>;
   try {
-    work = await fetchJson<OpenAlexWork>(`${BASE}/works/doi:${encodeDoiPath(doi)}`);
+    work = await fetchJsonValidated(`${BASE}/works/doi:${encodeDoiPath(doi)}`, OpenAlexWorkSchema);
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) return null;
     throw error;

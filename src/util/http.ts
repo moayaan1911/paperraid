@@ -1,7 +1,8 @@
 /**
- * @notice Tiny HTTP helper for the scholarly API clients. Adds a polite User-Agent, a timeout, and retries with backoff on 429 and 5xx responses. Nothing here spends money; every caller in src/sources uses free endpoints only.
+ * @notice Tiny HTTP helper for the scholarly API clients. Adds a polite User-Agent, a timeout, retries with backoff on 429 and 5xx responses, releases response bodies before a retry, and validates JSON responses with a schema. Nothing here spends money; every caller in src/sources uses free endpoints only.
  * @author moayaan.eth
  */
+import * as z from "zod/v4";
 
 export const USER_AGENT = "paperraid/1.0.0 (https://github.com/moayaan1911/paperraid; mailto:moayaan.eth@gmail.com)";
 
@@ -29,6 +30,14 @@ function isRetryable(status: number): boolean {
   return status === 429 || status === 408 || (status >= 500 && status <= 599);
 }
 
+async function discardBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Body already consumed or cancelled, nothing to release
+  }
+}
+
 async function request(url: string, options: FetchOptions): Promise<Response> {
   const timeoutMs = options.timeoutMs ?? 20_000;
   const retries = options.retries ?? 2;
@@ -48,6 +57,7 @@ async function request(url: string, options: FetchOptions): Promise<Response> {
       if (response.ok) return response;
 
       if (!isRetryable(response.status) || attempt === retries) {
+        await discardBody(response);
         throw new HttpError(response.status, `HTTP ${response.status} for ${url}`);
       }
 
@@ -55,6 +65,7 @@ async function request(url: string, options: FetchOptions): Promise<Response> {
       const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
         : 800 * 2 ** attempt;
+      await discardBody(response);
       await sleep(waitMs);
     } catch (error) {
       lastError = error;
@@ -84,4 +95,27 @@ export async function fetchJson<T>(url: string, options: FetchOptions = {}): Pro
 export async function fetchText(url: string, options: FetchOptions = {}): Promise<string> {
   const response = await request(url, options);
   return await response.text();
+}
+
+/**
+ * Fetch a URL, then validate the JSON body with a schema before anyone reads it. A response that does not match throws a short error instead of leaking unchecked fields into the rest of the code.
+ *
+ * @param url Endpoint to call.
+ * @param schema Zod schema for the response body.
+ * @param options Optional timeout, retry count and headers.
+ * @returns The parsed response.
+ */
+export async function fetchJsonValidated<T>(url: string, schema: z.ZodType<T>, options: FetchOptions = {}): Promise<T> {
+  const body = await fetchJson<unknown>(url, options);
+  const parsed = schema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  const issue = parsed.error.issues[0];
+  const where = issue ? `${issue.path.join(".") || "body"}: ${issue.message}` : "unknown shape";
+  let host = "the source";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // Keep the generic host name when the URL cannot be parsed
+  }
+  throw new Error(`unexpected response shape from ${host} (${where})`);
 }

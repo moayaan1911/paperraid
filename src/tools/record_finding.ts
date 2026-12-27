@@ -21,6 +21,27 @@ const inputSchema = z.object({
   persona: z.string().optional().describe("Who raised the finding, defaults to evidence"),
 });
 
+const evidenceSchema = z.object({
+  claim_id: z.string(),
+  ref_id: z.string(),
+  source_id: z.string(),
+  passage: z.string(),
+  url: z.string(),
+  text_hash: z.string(),
+  verdict: z.enum(["supported", "unsupported", "not_verified"]),
+  checked_at: z.string(),
+  draft_version: z.number(),
+  note: z.string().optional(),
+}).loose();
+
+const outputSchema = z.object({
+  claim_id: z.string(),
+  verdict: z.enum(["supported", "unsupported", "not_verified"]),
+  evidence: evidenceSchema.nullable(),
+  finding_saved: z.boolean(),
+  created_claim: z.boolean(),
+}).loose();
+
 /**
  * Register the record_finding tool on the server.
  *
@@ -32,8 +53,16 @@ export function registerRecordFinding(server: McpServer): void {
     {
       title: "Record finding",
       description:
-        "Save the verdict (supported / unsupported / not verified) for a claim together with the quote that proves it. The quote is rejected unless it appears in the fetched text stored by fetch_evidence. A claim that is not in the .tex yet can be recorded by passing its sentence. Never decides a verdict itself: plain code over fetched text only.",
+        "Save the verdict (supported / unsupported / not verified) for a claim together with the quote that proves it. The quote is rejected unless it appears in the fetched text stored by fetch_evidence, and must be a full phrase, not a single word. A claim that is not in the .tex yet can be recorded by passing its sentence. Never decides a verdict itself: plain code over fetched text only.",
       inputSchema,
+      outputSchema,
+      annotations: {
+        title: "Record finding",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async (args) => {
       try {
@@ -56,7 +85,10 @@ export function registerRecordFinding(server: McpServer): void {
           persona: args.persona,
         });
         saveSession(session);
-        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          structuredContent: result,
+        };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         return { isError: true, content: [{ type: "text", text: `record_finding failed: ${message}` }] };

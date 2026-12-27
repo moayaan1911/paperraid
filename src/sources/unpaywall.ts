@@ -1,26 +1,27 @@
 /**
- * @notice Unpaywall client for PaperRaid: given a DOI and a contact email it returns the legal open access PDF links. Free, 100,000 calls per day, email parameter required.
+ * @notice Unpaywall client for PaperRaid: given a DOI and a contact email it returns the legal open access PDF links. Free, 100,000 calls per day, email parameter required. The response is validated with a schema before it is read.
  * @author moayaan.eth
  */
-import { HttpError, fetchJson } from "../util/http.js";
+import * as z from "zod/v4";
+import { HttpError, fetchJsonValidated } from "../util/http.js";
 import { cacheGet, cacheKey, cacheSet } from "../util/cache.js";
 import { encodeDoiPath } from "./crossref.js";
 
 const BASE = "https://api.unpaywall.org/v2";
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
-interface UnpaywallLocation {
-  url_for_pdf?: string | null;
-  url?: string | null;
-  host_type?: string;
-  version?: string;
-}
+const UnpaywallLocationSchema = z.object({
+  url_for_pdf: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+  host_type: z.string().optional(),
+  version: z.string().optional(),
+}).loose();
 
-interface UnpaywallRecord {
-  is_oa?: boolean;
-  best_oa_location?: UnpaywallLocation | null;
-  oa_locations?: UnpaywallLocation[];
-}
+const UnpaywallRecordSchema = z.object({
+  is_oa: z.boolean().optional(),
+  best_oa_location: UnpaywallLocationSchema.nullable().optional(),
+  oa_locations: z.array(UnpaywallLocationSchema).optional(),
+}).loose();
 
 /**
  * Open access links for one DOI according to Unpaywall.
@@ -48,10 +49,10 @@ export async function unpaywallLookup(doi: string, email: string): Promise<Unpay
     }
   }
 
-  let record: UnpaywallRecord;
+  let record: z.infer<typeof UnpaywallRecordSchema>;
   try {
     const url = `${BASE}/${encodeDoiPath(doi)}?email=${encodeURIComponent(email)}`;
-    record = await fetchJson<UnpaywallRecord>(url);
+    record = await fetchJsonValidated(url, UnpaywallRecordSchema);
   } catch (error) {
     if (error instanceof HttpError && (error.status === 404 || error.status === 422)) return null;
     throw error;
