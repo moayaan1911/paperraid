@@ -37,7 +37,7 @@ test("server boots, lists load_paper, and the tool loads a fixture paper", async
   try {
   const tools = await client.listTools();
   const prompts = await client.listPrompts();
-  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ["check_references", "fetch_evidence", "load_paper", "record_finding"]);
+  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ["check_references", "fetch_evidence", "find_prior_work", "load_paper", "record_finding"]);
   assert.equal(prompts.prompts.length, 0);
 
   const result = await client.callTool({

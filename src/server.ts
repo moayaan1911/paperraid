@@ -7,6 +7,7 @@ import { registerLoadPaper } from "./tools/load_paper.js";
 import { registerCheckReferences } from "./tools/check_references.js";
 import { registerFetchEvidence } from "./tools/fetch_evidence.js";
 import { registerRecordFinding } from "./tools/record_finding.js";
+import { registerFindPriorWork } from "./tools/find_prior_work.js";
 
 export const SERVER_NAME = "paperraid";
 export const SERVER_VERSION = "1.0.0";
@@ -24,6 +25,7 @@ export function createServer(): McpServer {
   registerCheckReferences(server);
   registerFetchEvidence(server);
   registerRecordFinding(server);
+  registerFindPriorWork(server);
 
   return server;
 }

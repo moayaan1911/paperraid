@@ -4,6 +4,7 @@
  */
 import * as z from "zod/v4";
 import { fetchJsonValidated } from "../util/http.js";
+import { cacheGet, cacheKey, cacheSet } from "../util/cache.js";
 
 const BASE = "https://api.semanticscholar.org/graph/v1";
 
@@ -77,4 +78,88 @@ export async function semanticSnippets(query: string, limit = 3, paperIds?: stri
   } catch {
     return [];
   }
+}
+
+const SEARCH_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
+const S2SearchPaperSchema = z.object({
+  paperId: z.string().optional(),
+  title: z.string().nullable().optional(),
+  year: z.number().nullable().optional(),
+  venue: z.string().nullable().optional(),
+  abstract: z.string().nullable().optional(),
+  externalIds: z.object({
+    DOI: z.string().nullable().optional(),
+    ArXiv: z.string().nullable().optional(),
+  }).loose().nullable().optional(),
+  authors: z.array(z.object({ name: z.string().nullable().optional() }).loose()).optional(),
+}).loose();
+
+const S2SearchResponseSchema = z.object({
+  total: z.number().optional(),
+  data: z.array(S2SearchPaperSchema).optional(),
+}).loose();
+
+/**
+ * One prior-work hit from the Semantic Scholar relevance search.
+ */
+export interface SemanticSearchHit {
+  doi?: string;
+  arxivId?: string;
+  title: string;
+  year?: number;
+  venue?: string;
+  authors: string[];
+  abstract?: string;
+}
+
+/**
+ * Relevance search over Semantic Scholar papers by title and abstract text.
+ *
+ * @param query Free text query.
+ * @param limit Maximum number of results, capped at 100.
+ * @returns Papers in relevance order. Throws when the endpoint answers with an error such as a 429 so the caller can report the source as unavailable.
+ */
+export async function semanticSearchPapers(query: string, limit = 10): Promise<SemanticSearchHit[]> {
+  const capped = Math.min(Math.max(Math.trunc(limit), 1), 100);
+  const key = cacheKey("semantic-search", query.toLowerCase(), String(capped));
+  const cached = await cacheGet(key, SEARCH_CACHE_TTL_MS);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as SemanticSearchHit[];
+    } catch {
+      // Corrupt cache entry, fall through to the network call
+    }
+  }
+
+  const params = new URLSearchParams({
+    query,
+    limit: String(capped),
+    fields: "title,year,venue,externalIds,authors,abstract",
+  });
+  const data = await fetchJsonValidated(`${BASE}/paper/search?${params.toString()}`, S2SearchResponseSchema, {
+    timeoutMs: 20_000,
+    retries: 0,
+  });
+
+  const hits: SemanticSearchHit[] = [];
+  for (const row of data.data ?? []) {
+    const title = (row.title ?? "").trim();
+    if (!title) continue;
+    const venue = (row.venue ?? "").trim();
+    hits.push({
+      doi: row.externalIds?.DOI ?? undefined,
+      arxivId: row.externalIds?.ArXiv ?? undefined,
+      title,
+      year: row.year ?? undefined,
+      venue: venue.length > 0 ? venue : undefined,
+      authors: (row.authors ?? [])
+        .map((author) => (author.name ?? "").trim())
+        .filter((name) => name.length > 0),
+      abstract: row.abstract ?? undefined,
+    });
+  }
+
+  await cacheSet(key, JSON.stringify(hits));
+  return hits;
 }

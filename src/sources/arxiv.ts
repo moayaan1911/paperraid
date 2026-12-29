@@ -3,8 +3,10 @@
  * @author moayaan.eth
  */
 import { USER_AGENT, fetchText } from "../util/http.js";
+import { cacheGet, cacheKey, cacheSet } from "../util/cache.js";
 
 const ARXIV_MIN_INTERVAL_MS = 3_000;
+const ARXIV_SEARCH_CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 let lastArxivCall = 0;
 
 function sleep(ms: number): Promise<void> {
@@ -76,4 +78,101 @@ export async function arxivPdf(arxivId: string): Promise<Uint8Array | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * One prior-work hit from the arXiv API search feed.
+ */
+export interface ArxivSearchHit {
+  arxivId: string;
+  title: string;
+  year?: number;
+  authors: string[];
+  abstract?: string;
+  doi?: string;
+}
+
+function decodeXmlEntities(value: string): string {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, "\"")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function cleanXmlText(value: string): string {
+  return decodeXmlEntities(value).replace(/\s+/g, " ").trim();
+}
+
+function isPlausibleArxivId(value: string): boolean {
+  return /^(?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})$/i.test(value);
+}
+
+/**
+ * Parse an arXiv API Atom feed into search hits.
+ *
+ * @param xml Atom feed body returned by the arXiv query endpoint.
+ * @returns Entries in feed order. Entries without an id or a title are skipped.
+ */
+export function parseArxivFeed(xml: string): ArxivSearchHit[] {
+  const entries = xml.match(/<entry\b[\s\S]*?<\/entry>/gi) ?? [];
+  const hits: ArxivSearchHit[] = [];
+  for (const entry of entries) {
+    const idMatch = /<id>\s*([^<]+?)\s*<\/id>/i.exec(entry);
+    const titleMatch = /<title>\s*([\s\S]*?)\s*<\/title>/i.exec(entry);
+    if (!idMatch?.[1] || !titleMatch?.[1]) continue;
+    const arxivId = idMatch[1].replace(/^.*\/abs\//i, "").replace(/v\d+$/i, "").trim();
+    const title = cleanXmlText(titleMatch[1]);
+    if (!arxivId || !title || !isPlausibleArxivId(arxivId)) continue;
+
+    const publishedMatch = /<published>\s*([^<]+?)\s*<\/published>/i.exec(entry);
+    const yearText = publishedMatch?.[1]?.trim() ?? "";
+    const year = /^\d{4}/.test(yearText) ? Number(yearText.slice(0, 4)) : undefined;
+
+    const authors: string[] = [];
+    for (const match of entry.matchAll(/<author>\s*<name>\s*([\s\S]*?)\s*<\/name>\s*<\/author>/gi)) {
+      const name = cleanXmlText(match[1] ?? "");
+      if (name.length > 0) authors.push(name);
+    }
+
+    const summaryMatch = /<summary>\s*([\s\S]*?)\s*<\/summary>/i.exec(entry);
+    const doiMatch = /<arxiv:doi[^>]*>\s*([\s\S]*?)\s*<\/arxiv:doi>/i.exec(entry);
+
+    hits.push({
+      arxivId,
+      title,
+      year,
+      authors,
+      abstract: summaryMatch?.[1] ? cleanXmlText(summaryMatch[1]) : undefined,
+      doi: doiMatch?.[1] ? cleanXmlText(doiMatch[1]) : undefined,
+    });
+  }
+  return hits;
+}
+
+/**
+ * Search arXiv with a structured query in their syntax, for example `all:agentic AND all:blockchain`.
+ *
+ * @param searchQuery arXiv query string.
+ * @param maxResults Maximum number of entries, capped at 50.
+ * @returns Parsed entries in relevance order.
+ */
+export async function arxivSearch(searchQuery: string, maxResults = 10): Promise<ArxivSearchHit[]> {
+  const capped = Math.min(Math.max(Math.trunc(maxResults), 1), 50);
+  const key = cacheKey("arxiv-search", searchQuery.toLowerCase(), String(capped));
+  const cached = await cacheGet(key, ARXIV_SEARCH_CACHE_TTL_MS);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as ArxivSearchHit[];
+    } catch {
+      // Corrupt cache entry, fall through to the network call
+    }
+  }
+  await paceArxiv();
+  const params = new URLSearchParams({ search_query: searchQuery, max_results: String(capped) });
+  const xml = await fetchText(`https://export.arxiv.org/api/query?${params.toString()}`, { timeoutMs: 30_000 });
+  const hits = parseArxivFeed(xml);
+  await cacheSet(key, JSON.stringify(hits));
+  return hits;
 }

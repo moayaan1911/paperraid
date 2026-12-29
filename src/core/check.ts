@@ -63,7 +63,7 @@ export function normaliseDoi(doi: string | undefined): string | undefined {
   if (!doi) return undefined;
   const cleaned = doi
     .trim()
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
+    .replace(/^(?:https?:\/\/)?(?:dx\.|www\.)?doi\.org\//i, "")
     .replace(/^doi:\s*/i, "")
     .trim()
     .replace(/[.,;:)\]]+$/, "")

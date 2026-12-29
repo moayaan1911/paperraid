@@ -115,6 +115,9 @@ export interface PriorWork {
   year?: number;
   venue?: string;
   overlap_note?: string;
+  authors?: string[];
+  sources?: string[];
+  score?: number;
 }
 
 export interface Venue {
@@ -280,6 +283,9 @@ export const SessionSchema = z.object({
     year: z.number().optional(),
     venue: z.string().optional(),
     overlap_note: z.string().optional(),
+    authors: z.array(z.string()).optional(),
+    sources: z.array(z.string()).optional(),
+    score: z.number().optional(),
   }).loose()),
   venues: z.array(z.object({
     name: z.string(),
