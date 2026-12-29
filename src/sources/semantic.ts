@@ -139,7 +139,7 @@ export async function semanticSearchPapers(query: string, limit = 10): Promise<S
   });
   const data = await fetchJsonValidated(`${BASE}/paper/search?${params.toString()}`, S2SearchResponseSchema, {
     timeoutMs: 20_000,
-    retries: 0,
+    retries: 1,
   });
 
   const hits: SemanticSearchHit[] = [];

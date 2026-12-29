@@ -10,6 +10,12 @@ import { encodeDoiPath } from "./crossref.js";
 const BASE = "https://api.openalex.org";
 const CACHE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
+/** Optional OpenAlex key from the environment: a free key raises the daily budget ten times. */
+function openalexKeyParams(): Record<string, string> {
+  const key = process.env.PAPERRAID_OPENALEX_KEY?.trim();
+  return key && key.length > 0 ? { api_key: key } : {};
+}
+
 const OpenAlexLocationSchema = z.object({
   pdf_url: z.string().nullable().optional(),
   landing_page_url: z.string().nullable().optional(),
@@ -76,7 +82,9 @@ export async function openalexWork(doi: string): Promise<OpenAlexLookup | null> 
 
   let work: z.infer<typeof OpenAlexWorkSchema>;
   try {
-    work = await fetchJsonValidated(`${BASE}/works/doi:${encodeDoiPath(doi)}`, OpenAlexWorkSchema);
+    const keyParams = new URLSearchParams(openalexKeyParams()).toString();
+    const base = `${BASE}/works/doi:${encodeDoiPath(doi)}`;
+    work = await fetchJsonValidated(keyParams.length > 0 ? `${base}?${keyParams}` : base, OpenAlexWorkSchema);
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) return null;
     throw error;
@@ -177,6 +185,7 @@ export async function openalexSearchWorks(query: string, limit = 10): Promise<Op
     "per-page": String(perPage),
     select: "id,doi,title,publication_year,primary_location,authorships,cited_by_count,abstract_inverted_index",
   });
+  for (const [name, value] of Object.entries(openalexKeyParams())) params.set(name, value);
   const response = await fetchJsonValidated(`${BASE}/works?${params.toString()}`, OpenAlexSearchResponseSchema, {
     timeoutMs: 30_000,
   });

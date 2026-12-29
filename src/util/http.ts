@@ -8,13 +8,19 @@ export const USER_AGENT = "paperraid/1.0.0 (https://github.com/moayaan1911/paper
 
 export class HttpError extends Error {
   status: number;
+  /** False when the server told us to wait longer than we are willing to sleep. */
+  retryable: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, retryable = true) {
     super(message);
     this.name = "HttpError";
     this.status = status;
+    this.retryable = retryable;
   }
 }
+
+/** Longest Retry-After wait the helper will sleep, in milliseconds. */
+export const MAX_RETRY_AFTER_MS = 30_000;
 
 export interface FetchOptions {
   timeoutMs?: number;
@@ -65,11 +71,19 @@ async function request(url: string, options: FetchOptions): Promise<Response> {
       const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
         : 800 * 2 ** attempt;
+      if (waitMs > MAX_RETRY_AFTER_MS) {
+        await discardBody(response);
+        throw new HttpError(
+          response.status,
+          `HTTP ${response.status} for ${url} (server asked to wait ${Math.round(waitMs / 1000)}s, above the ${MAX_RETRY_AFTER_MS / 1000}s cap)`,
+          false,
+        );
+      }
       await discardBody(response);
       await sleep(waitMs);
     } catch (error) {
       lastError = error;
-      if (error instanceof HttpError && !isRetryable(error.status)) throw error;
+      if (error instanceof HttpError && (!isRetryable(error.status) || !error.retryable)) throw error;
       if (attempt === retries) break;
       await sleep(800 * 2 ** attempt);
     }
