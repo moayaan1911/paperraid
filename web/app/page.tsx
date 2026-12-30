@@ -208,7 +208,7 @@ function ToolsSection() {
   return (
     <section id="tools" className="border-b border-rule">
       <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
-        <Eyebrow>02 · Seven tools</Eyebrow>
+        <Eyebrow>02 · Eight tools</Eyebrow>
         <h2 className="mt-3 max-w-3xl text-balance font-serif text-4xl leading-tight sm:text-5xl">
           Every row comes from live data or persistent state
         </h2>
@@ -381,7 +381,7 @@ function InstallSection() {
           <p>
             <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-3">Scope</span>
             <br />
-            7 tools, 5 writing prompts. No CLI, no telemetry.
+            8 tools, 5 writing prompts. No CLI, no telemetry.
           </p>
         </div>
       </div>

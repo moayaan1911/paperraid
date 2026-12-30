@@ -1,5 +1,5 @@
 /**
- * @notice Page content for the PaperRaid landing page: the loop, the seven tools, the five writing prompts and the per-agent install snippets (verified against each agent's documentation in Dec 2026).
+ * @notice Page content for the PaperRaid landing page: the loop, the eight tools, the five writing prompts and the per-agent install snippets (verified against each agent's documentation in Dec 2026).
  * @author moayaan.eth
  */
 
@@ -8,7 +8,7 @@ export const GITHUB_URL = "https://github.com/moayaan1911/paperraid";
 export const INSTALL_COMMAND = "claude mcp add paperraid -- npx -y paperraid";
 
 export const stats = [
-  { value: "7", label: "MCP tools" },
+  { value: "8", label: "MCP tools" },
   { value: "5", label: "writing prompts" },
   { value: "0", label: "API keys" },
   { value: "$0", label: "forever" },
@@ -125,6 +125,11 @@ export const tools: ToolRow[] = [
     name: "shortlist_venues",
     text: "Venues by topical fit with zero fee routes first: no APC open access, society journals, preprints.",
     source: "OpenAlex sources + venue pages",
+  },
+  {
+    name: "generate_report",
+    text: "Builds the markdown and JSON session report (claims, evidence, references, prior work, findings, venues, drafts) with the AI-use disclosure note.",
+    source: "local",
   },
 ];
 

@@ -2,7 +2,7 @@
 
 > Copilot for Research Publications: an MCP server that takes a paper from idea to submission with a verified evidence ledger.
 
-PaperRaid is an MCP server for AI coding agents. It adds 7 tools and 5 writing prompts that carry a paper through prior work, outline, drafts, citation checks, revision and venue shortlist. It calls no model, needs no API keys and costs nothing.
+PaperRaid is an MCP server for AI coding agents. It adds 8 tools and 10 prompts (5 writing prompts and 5 review personas) that carry a paper through prior work, outline, drafts, citation checks, revision and venue shortlist. It calls no model, needs no API keys and costs nothing.
 
 ## Install
 
@@ -21,6 +21,7 @@ The same server runs in Codex, Cursor, Hermes, OpenCode and OpenClaw. The landin
 - find_prior_work: closest real works for an idea paragraph or title
 - compare_drafts: diff two saved draft versions, plus an abstract number consistency check
 - shortlist_venues: venues by topical fit with zero fee routes first
+- generate_report: build the markdown and JSON session report with the AI-use disclosure note
 
 ## Links
 
