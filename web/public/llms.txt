@@ -1,0 +1,29 @@
+# PaperRaid
+
+> Copilot for Research Publications: an MCP server that takes a paper from idea to submission with a verified evidence ledger.
+
+PaperRaid is an MCP server for AI coding agents. It adds 7 tools and 5 writing prompts that carry a paper through prior work, outline, drafts, citation checks, revision and venue shortlist. It calls no model, needs no API keys and costs nothing.
+
+## Install
+
+Install command for Claude Code:
+
+    claude mcp add paperraid -- npx -y paperraid
+
+The same server runs in Codex, Cursor, Hermes, OpenCode and OpenClaw. The landing page lists the config for each agent.
+
+## Tools
+
+- load_paper: parse .tex + .bib (PDF fallback), build the claim-citation map, save a draft version
+- check_references: resolve every reference through Crossref and DataCite, flag not found, retracted, mismatch
+- fetch_evidence: fetch the passage that should support a claim, with quote, URL and text hash
+- record_finding: store the verdict and reject any quote that is not in the fetched text
+- find_prior_work: closest real works for an idea paragraph or title
+- compare_drafts: diff two saved draft versions, plus an abstract number consistency check
+- shortlist_venues: venues by topical fit with zero fee routes first
+
+## Links
+
+- Website: https://paperraid.vercel.app
+- GitHub: https://github.com/moayaan1911/paperraid
+- npm package: https://www.npmjs.com/package/paperraid

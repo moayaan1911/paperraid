@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Scholar theme: warm paper, ink, one burnt orange accent. Tokens only, no other palettes. */
+@theme inline {
+  --color-paper: #f7f4ee;
+  --color-paper-2: #f1ece1;
+  --color-ink: #141413;
+  --color-ink-2: #3b3831;
+  --color-ink-3: #6f695c;
+  --color-rule: #d8d1c1;
+  --color-rule-2: #e7e1d4;
+  --color-accent: #c2410c;
+  --color-accent-2: #9a3412;
+  --color-accent-soft: #f4ddcc;
+  --color-moss: #2f5d3a;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  background-color: var(--color-paper);
+  scroll-behavior: smooth;
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: #fff7ee;
+}
+
+[id] {
+  scroll-margin-top: 5.5rem;
+}
+
+/* The paper grain: a very faint dotted field behind the hero only. */
+.paper-field {
+  background-image: radial-gradient(var(--color-rule) 0.7px, transparent 0.7px);
+  background-size: 22px 22px;
+}
+
+/* Serif display numerals that sit on the baseline in the step list. */
+.step-number {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
