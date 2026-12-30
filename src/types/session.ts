@@ -19,12 +19,49 @@ export type EvidenceVerdict = "supported" | "unsupported" | "not_verified";
 
 export type Severity = "critical" | "major" | "minor";
 
+/** A claim as it stood when its draft was left. */
+export interface DraftClaimSnapshot {
+  id: string;
+  sentence: string;
+  ref_id?: string;
+  status: ClaimStatus;
+}
+
+/** Claims, reference ids and section names of one draft, captured before the next draft replaced them. */
+export interface DraftSnapshot {
+  claims: DraftClaimSnapshot[];
+  reference_ids: string[];
+  section_names: string[];
+}
+
+/** One abstract number that appears nowhere in the body text or the tables. */
+export interface MissingNumber {
+  number: string;
+  context: string;
+}
+
+/** Abstract number consistency report for one draft. */
+export interface ConsistencyReport {
+  abstract_found: boolean;
+  tables_found: number;
+  abstract_numbers: number;
+  in_tables: number;
+  in_body_only: number;
+  missing_count: number;
+  missing: MissingNumber[];
+  notes: string[];
+}
+
 export interface Draft {
   version: number;
   path?: string;
   hash?: string;
   created: string;
   source: DraftSource;
+  /** Snapshot of claims, reference ids and section names, taken when the next draft was loaded. */
+  snapshot?: DraftSnapshot;
+  /** Abstract number check computed when this draft was loaded. */
+  consistency?: ConsistencyReport;
 }
 
 export interface OutlineSection {
@@ -184,6 +221,47 @@ export function createSession(id: string, title = "", idea = ""): Session {
 }
 
 /**
+ * Schema for one abstract number that was flagged.
+ */
+export const MissingNumberSchema = z.object({
+  number: z.string(),
+  context: z.string(),
+}).loose();
+
+/**
+ * Schema for the abstract number consistency report stored on a draft.
+ */
+export const ConsistencyReportSchema = z.object({
+  abstract_found: z.boolean(),
+  tables_found: z.number(),
+  abstract_numbers: z.number(),
+  in_tables: z.number(),
+  in_body_only: z.number(),
+  missing_count: z.number(),
+  missing: z.array(MissingNumberSchema),
+  notes: z.array(z.string()),
+}).loose();
+
+/**
+ * Schema for one claim inside a draft snapshot.
+ */
+export const DraftClaimSnapshotSchema = z.object({
+  id: z.string(),
+  sentence: z.string(),
+  ref_id: z.string().optional(),
+  status: z.enum(["supported", "unsupported", "not_verified", "unchecked"]),
+}).loose();
+
+/**
+ * Schema for the snapshot taken of a draft before the next draft replaced it.
+ */
+export const DraftSnapshotSchema = z.object({
+  claims: z.array(DraftClaimSnapshotSchema),
+  reference_ids: z.array(z.string()),
+  section_names: z.array(z.string()),
+}).loose();
+
+/**
  * Schema for one draft version record. Loose objects tolerate fields added by a newer version.
  */
 export const DraftSchema = z.object({
@@ -192,6 +270,8 @@ export const DraftSchema = z.object({
   hash: z.string().optional(),
   created: z.string(),
   source: z.enum(["human", "agent", "mixed"]),
+  snapshot: DraftSnapshotSchema.optional(),
+  consistency: ConsistencyReportSchema.optional(),
 }).loose();
 
 /**

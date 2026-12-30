@@ -1,5 +1,5 @@
 /**
- * @notice Smoke test: the built server starts over stdio, exposes the five tools and the five writing prompts, and the load_paper tool loads a fixture paper.
+ * @notice Smoke test: the built server starts over stdio, exposes the six tools and the five writing prompts, and the load_paper tool loads a fixture paper.
  * @author moayaan.eth
  */
 import { test } from "node:test";
@@ -37,7 +37,7 @@ test("server boots, lists load_paper, and the tool loads a fixture paper", async
   try {
   const tools = await client.listTools();
   const prompts = await client.listPrompts();
-  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ["check_references", "fetch_evidence", "find_prior_work", "load_paper", "record_finding"]);
+  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ["check_references", "compare_drafts", "fetch_evidence", "find_prior_work", "load_paper", "record_finding"]);
   assert.deepEqual(prompts.prompts.map((p) => p.name).sort(), ["draft_related_work", "draft_section", "outline_paper", "respond_to_reviewers", "revise_section"]);
 
   const result = await client.callTool({

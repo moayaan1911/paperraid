@@ -9,6 +9,8 @@ import { PDFParse } from "pdf-parse";
 import type { Citation, Claim, Draft, Reference, Section, Session } from "../types/session.js";
 import { findCitations, parseTex, splitSentences, splitSentenceSpans, stripCiteCommands } from "./latex.js";
 import { parseBib } from "./bib.js";
+import { captureDraftSnapshot, carryVerdictsForward } from "./drafts.js";
+import { checkAbstractNumbers } from "./consistency.js";
 import { loadOrCreateSession, newSessionId, saveSession } from "../util/session.js";
 import { LIGATURES } from "../util/ligatures.js";
 
@@ -319,6 +321,8 @@ export function loadFromTex(input: LoadPaperInput): LoadPaperResult {
 
   const sessionId = input.session_id ?? newSessionId();
   const session = loadOrCreateSession(sessionId, input.title ?? "");
+  // Keep the outgoing draft's claims and reference ids before this draft replaces them.
+  captureDraftSnapshot(session);
   const draftVersion = session.drafts.length + 1;
 
   const sections: Section[] = parsed.sections.map((s) => ({
@@ -345,12 +349,14 @@ export function loadFromTex(input: LoadPaperInput): LoadPaperResult {
   const listed_not_cited = parsed.nocite_all ? [] : listedKeys.filter((k) => !citedSet.has(k));
 
   const referencePath = texFile ?? undefined;
+  const consistency = checkAbstractNumbers(parsed.body);
   const draft: Draft = {
     version: draftVersion,
     ...(referencePath ? { path: referencePath } : {}),
     hash: sha256(texText),
     created: new Date().toISOString(),
     source: "human",
+    consistency,
   };
 
   session.title = input.title ?? session.title;
@@ -361,6 +367,7 @@ export function loadFromTex(input: LoadPaperInput): LoadPaperResult {
   };
   session.drafts.push(draft);
   remapCarriedEvidence(session, session.claims, claims);
+  carryVerdictsForward(session, claims);
   session.sections = sections;
   session.references = references;
   session.citations = citations;
@@ -369,6 +376,12 @@ export function loadFromTex(input: LoadPaperInput): LoadPaperResult {
   const sentences = sections.reduce((n, s) => n + splitSentences(s.text).length, 0);
   const notes: string[] = [];
   if (parsed.nocite_all) notes.push("\\nocite{*} present: every reference counts as cited");
+  if (consistency.abstract_found && consistency.missing_count > 0) {
+    const sample = consistency.missing.slice(0, 5).map((item) => item.number).join(", ");
+    notes.push(
+      `abstract check: ${consistency.missing_count} number(s) in the abstract appear nowhere in the body or tables: ${sample}`,
+    );
+  }
   if (input.bib === undefined) {
     notes.push(references.length > 0 ? "references parsed from thebibliography (no .bib supplied)" : "no .bib and no thebibliography: reference list is empty");
   }
@@ -444,6 +457,8 @@ export async function loadFromPdf(input: LoadPaperInput): Promise<LoadPaperResul
 
   const sessionId = input.session_id ?? newSessionId();
   const session = loadOrCreateSession(sessionId, input.title ?? "");
+  // Keep the outgoing draft's claims and reference ids before this draft replaces them.
+  captureDraftSnapshot(session);
   const draftVersion = session.drafts.length + 1;
 
   const sections: Section[] = [{ name: "pdf", text: pdfText }];
