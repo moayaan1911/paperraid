@@ -244,6 +244,17 @@ test("ladder: a paywalled reference returns a miss with a reason, not an error",
   if ("reason" in result) assert.match(result.reason, /no open access full text found/);
 });
 
+test("ladder: a rung that answered 429 is named as rate limited in the miss reason", async () => {
+  routes = [{ test: (u) => u.includes("api.openalex.org"), status: 429, body: "slow down" }];
+  const result = await fetchDocument({
+    ref: { id: "r8", doi: "10.1000/ratelimited", title: "Slow" },
+    claimSentence: "Agents settle payments.",
+    email: "",
+  });
+  assert.ok("reason" in result);
+  if ("reason" in result) assert.match(result.reason, /openalex \(rate limited\)/);
+});
+
 test("ladder: one rung throwing does not stop the rest", async () => {
   routes = [
     { test: (u) => u.includes("api.openalex.org"), status: 429, body: "slow down" },

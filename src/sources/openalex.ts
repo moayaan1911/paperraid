@@ -211,3 +211,138 @@ export async function openalexSearchWorks(query: string, limit = 10): Promise<Op
   await cacheSet(key, JSON.stringify(hits));
   return hits;
 }
+
+const OpenAlexTopicSchema = z.object({
+  display_name: z.string().nullable().optional(),
+  count: z.number().nullable().optional(),
+  subfield: z.object({ display_name: z.string().nullable().optional() }).loose().nullable().optional(),
+  field: z.object({ display_name: z.string().nullable().optional() }).loose().nullable().optional(),
+}).loose();
+
+const OpenAlexSourceSchema = z.object({
+  id: z.string().optional(),
+  display_name: z.string().nullable().optional(),
+  issn_l: z.string().nullable().optional(),
+  issn: z.array(z.string()).nullable().optional(),
+  is_oa: z.boolean().nullable().optional(),
+  is_in_doaj: z.boolean().nullable().optional(),
+  is_preprint_repository: z.boolean().nullable().optional(),
+  apc_usd: z.number().nullable().optional(),
+  type: z.string().nullable().optional(),
+  works_count: z.number().nullable().optional(),
+  cited_by_count: z.number().nullable().optional(),
+  host_organization_name: z.string().nullable().optional(),
+  homepage_url: z.string().nullable().optional(),
+  topics: z.array(OpenAlexTopicSchema).nullable().optional(),
+}).loose();
+
+const OpenAlexSourcesResponseSchema = z.object({
+  results: z.array(OpenAlexSourceSchema.nullable()).optional(),
+}).loose();
+
+/**
+ * One venue (journal, conference or preprint repository) from the OpenAlex sources search.
+ */
+export interface OpenAlexSourceHit {
+  id?: string;
+  name: string;
+  issn?: string;
+  issns: string[];
+  isOa?: boolean;
+  isInDoaj?: boolean;
+  isPreprintRepository?: boolean;
+  apcUsd?: number | null;
+  type?: string;
+  worksCount?: number;
+  citedByCount?: number;
+  publisher?: string;
+  homepageUrl?: string;
+  /** Names of the venue's top topics, subfields and fields, used for the topical fit note. */
+  topicNames: string[];
+}
+
+function sourceFromRow(row: z.infer<typeof OpenAlexSourceSchema>): OpenAlexSourceHit | null {
+  const name = (row.display_name ?? "").trim();
+  if (!name) return null;
+  const topicNames: string[] = [];
+  for (const topic of row.topics ?? []) {
+    for (const value of [topic.display_name, topic.subfield?.display_name, topic.field?.display_name]) {
+      const clean = (value ?? "").trim();
+      if (clean.length > 0 && !topicNames.includes(clean)) topicNames.push(clean);
+    }
+  }
+  const issns = (row.issn ?? []).filter((value) => typeof value === "string" && value.length > 0);
+  return {
+    id: row.id ?? undefined,
+    name,
+    issn: row.issn_l ?? issns[0] ?? undefined,
+    issns,
+    isOa: row.is_oa ?? undefined,
+    isInDoaj: row.is_in_doaj ?? undefined,
+    isPreprintRepository: row.is_preprint_repository ?? undefined,
+    apcUsd: row.apc_usd ?? null,
+    type: row.type ?? undefined,
+    worksCount: row.works_count ?? undefined,
+    citedByCount: row.cited_by_count ?? undefined,
+    publisher: row.host_organization_name ?? undefined,
+    homepageUrl: row.homepage_url ?? undefined,
+    topicNames: topicNames.slice(0, 12),
+  };
+}
+
+/**
+ * Normalise a venue name for exact comparison: lowercase alphanumerics with single spaces.
+ *
+ * @param value Venue name from OpenAlex or a prior-work row.
+ * @returns Normalised key.
+ */
+export function normaliseSourceName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Search OpenAlex sources (journals, conferences and preprint repositories) by name.
+ *
+ * @param query Venue name or a few topic words.
+ * @param limit Maximum results, capped at 25.
+ * @returns Venues in the API relevance order.
+ */
+export async function openalexSearchSources(query: string, limit = 10): Promise<OpenAlexSourceHit[]> {
+  const perPage = Math.min(Math.max(Math.trunc(limit), 1), 25);
+  const key = cacheKey("openalex-sources", query.toLowerCase(), String(perPage));
+  const cached = await cacheGet(key, CACHE_TTL_MS);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as OpenAlexSourceHit[];
+    } catch {
+      // Corrupt cache entry, fall through to the network call
+    }
+  }
+
+  const params = new URLSearchParams({
+    search: query,
+    "per-page": String(perPage),
+    select:
+      "id,display_name,issn_l,issn,is_oa,is_in_doaj,is_preprint_repository,apc_usd,type,works_count,cited_by_count,host_organization_name,homepage_url,topics",
+  });
+  for (const [name, value] of Object.entries(openalexKeyParams())) params.set(name, value);
+  const response = await fetchJsonValidated(`${BASE}/sources?${params.toString()}`, OpenAlexSourcesResponseSchema, {
+    timeoutMs: 30_000,
+  });
+
+  const hits: OpenAlexSourceHit[] = [];
+  for (const row of response.results ?? []) {
+    if (!row) continue;
+    const hit = sourceFromRow(row);
+    if (hit) hits.push(hit);
+  }
+
+  await cacheSet(key, JSON.stringify(hits));
+  return hits;
+}

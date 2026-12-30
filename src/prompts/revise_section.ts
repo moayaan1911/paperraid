@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 import { existsSync } from "node:fs";
-import type { McpServer } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, type McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { loadOrCreateSession, sessionPath } from "../util/session.js";
 import {
@@ -52,14 +52,14 @@ export function registerReviseSection(server: McpServer): void {
     },
     ({ session_id, section, text: givenText }) => {
       if (!existsSync(sessionPath(session_id))) {
-        throw new Error(`Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
       }
       const session = loadOrCreateSession(session_id);
       const safeSection = cell(section, MAX_SECTION_NAME_CHARS);
       const stored = findSection(session.sections, section);
       const currentText = (givenText ?? "").trim() || (stored?.text ?? "").trim();
       if (currentText.length === 0) {
-        throw new Error(
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 
           `No text to revise for section "${safeSection}" in session "${session_id}": pass the text argument, or load the paper with load_paper first.`,
         );
       }

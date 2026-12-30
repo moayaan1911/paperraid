@@ -146,7 +146,7 @@ function promptText(result: { messages: Array<{ role: string; content: { type: s
   return message.content.text ?? "";
 }
 
-test("listPrompts returns the five writing prompts with their arguments", async () => {
+test("listPrompts returns the five writing prompts and the five review prompts with their arguments", async () => {
   await withClient(async (client) => {
     const listed = await client.listPrompts();
     const names = listed.prompts.map((prompt) => prompt.name).sort();
@@ -155,6 +155,11 @@ test("listPrompts returns the five writing prompts with their arguments", async 
       "draft_section",
       "outline_paper",
       "respond_to_reviewers",
+      "review_domain_expert",
+      "review_meta_reviewer",
+      "review_methodologist",
+      "review_reproducibility",
+      "review_skeptic",
       "revise_section",
     ]);
     const byName = new Map(listed.prompts.map((prompt) => [prompt.name, prompt]));
@@ -164,6 +169,11 @@ test("listPrompts returns the five writing prompts with their arguments", async 
     assert.deepEqual(argsOf("draft_related_work"), ["session_id"]);
     assert.deepEqual(argsOf("revise_section"), ["section", "session_id", "text"]);
     assert.deepEqual(argsOf("respond_to_reviewers"), ["comments", "session_id"]);
+    assert.deepEqual(argsOf("review_methodologist"), ["session_id"]);
+    assert.deepEqual(argsOf("review_domain_expert"), ["session_id"]);
+    assert.deepEqual(argsOf("review_skeptic"), ["session_id"]);
+    assert.deepEqual(argsOf("review_reproducibility"), ["session_id"]);
+    assert.deepEqual(argsOf("review_meta_reviewer"), ["reviews", "session_id"]);
     for (const prompt of listed.prompts) {
       assert.ok((prompt.description ?? "").length > 20, `description too short for ${prompt.name}`);
       assert.ok((prompt.title ?? "").length > 3, `title missing for ${prompt.name}`);

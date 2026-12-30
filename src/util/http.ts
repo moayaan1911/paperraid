@@ -36,6 +36,55 @@ function isRetryable(status: number): boolean {
   return status === 429 || status === 408 || (status >= 500 && status <= 599);
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "the source";
+  }
+}
+
+/**
+ * One relayable line for a rate limited or quota limited source, picked from the request host. Written so the host agent can repeat it to the user as is.
+ *
+ * @param url Request URL that answered 429.
+ * @returns Short hint naming the next step.
+ */
+export function rateLimitHint(url: string): string {
+  const host = hostOf(url);
+  if (host === "api.openalex.org" || host.endsWith(".openalex.org")) {
+    return "OpenAlex rate limited (HTTP 429): set PAPERRAID_OPENALEX_KEY to a free key for 10x the daily budget";
+  }
+  if (host.endsWith("semanticscholar.org")) {
+    return "Semantic Scholar rate limited (HTTP 429): wait a minute and retry";
+  }
+  if (host.endsWith("arxiv.org")) {
+    return "arXiv rate limited (HTTP 429): wait 3 seconds and retry (one request every 3 seconds)";
+  }
+  if (host.endsWith("crossref.org")) {
+    return "Crossref rate limited (HTTP 429): wait a moment and retry";
+  }
+  if (host.endsWith("datacite.org")) {
+    return "DataCite rate limited (HTTP 429): wait a moment and retry";
+  }
+  if (host.endsWith("unpaywall.org")) {
+    return "Unpaywall rate limited (HTTP 429): set PAPERRAID_EMAIL and retry";
+  }
+  if (host.endsWith("doaj.org")) {
+    return "DOAJ rate limited (HTTP 429): wait a moment and retry";
+  }
+  return "source rate limited (HTTP 429): wait a moment and retry";
+}
+
+function describeHttpFailure(status: number, url: string, extra?: string): string {
+  if (status === 429) {
+    const hint = rateLimitHint(url);
+    return extra ? `${hint} (${extra})` : hint;
+  }
+  const host = hostOf(url);
+  return extra ? `HTTP ${status} from ${host} (${extra})` : `HTTP ${status} from ${host}`;
+}
+
 async function discardBody(response: Response): Promise<void> {
   try {
     await response.body?.cancel();
@@ -64,7 +113,7 @@ async function request(url: string, options: FetchOptions): Promise<Response> {
 
       if (!isRetryable(response.status) || attempt === retries) {
         await discardBody(response);
-        throw new HttpError(response.status, `HTTP ${response.status} for ${url}`);
+        throw new HttpError(response.status, describeHttpFailure(response.status, url));
       }
 
       const retryAfter = Number(response.headers.get("retry-after"));
@@ -75,7 +124,11 @@ async function request(url: string, options: FetchOptions): Promise<Response> {
         await discardBody(response);
         throw new HttpError(
           response.status,
-          `HTTP ${response.status} for ${url} (server asked to wait ${Math.round(waitMs / 1000)}s, above the ${MAX_RETRY_AFTER_MS / 1000}s cap)`,
+          describeHttpFailure(
+            response.status,
+            url,
+            `server asked to wait ${Math.round(waitMs / 1000)}s, above the ${MAX_RETRY_AFTER_MS / 1000}s cap`,
+          ),
           false,
         );
       }

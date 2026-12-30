@@ -10,7 +10,7 @@ import path from "node:path";
 import { PDFParse } from "pdf-parse";
 import type { Reference } from "../types/session.js";
 import { cacheGet, cacheKey, cacheSet, paperraidHome } from "../util/cache.js";
-import { USER_AGENT } from "../util/http.js";
+import { HttpError, USER_AGENT } from "../util/http.js";
 import { LIGATURES } from "../util/ligatures.js";
 import { openalexWork } from "../sources/openalex.js";
 import { unpaywallLookup } from "../sources/unpaywall.js";
@@ -267,6 +267,19 @@ export interface FetchedDocument {
 /**
  * Why a document could not be fetched.
  */
+/**
+ * Marks the last tried rung when it failed on a 429, so the miss reason says "rate limited" instead of reading as "not found".
+ *
+ * @param error Error thrown by the rung.
+ * @param tried Rung names pushed so far.
+ */
+function markRateLimited(error: unknown, tried: string[]): void {
+  if (error instanceof HttpError && error.status === 429 && tried.length > 0) {
+    const last = tried[tried.length - 1] ?? "";
+    if (last !== "" && !last.includes("rate limited")) tried[tried.length - 1] = `${last} (rate limited)`;
+  }
+}
+
 export interface FetchMiss {
   reason: string;
   tried: string[];
@@ -524,7 +537,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
         pmcid = pmcid ?? work.pmcid;
         arxivId = arxivId ?? work.arxivId;
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // OpenAlex failure is not fatal, the next rung still runs
     }
     for (const url of openalexPdfs) {
@@ -541,7 +555,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
           const text = await downloadPdf(url);
           if (text) return { source_id: "unpaywall", url, text, doc_key: docKey };
         }
-      } catch {
+      } catch (error) {
+        markRateLimited(error, tried);
         // Unpaywall failure falls through to arXiv
       }
     } else {
@@ -555,7 +570,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
         const text = await downloadPdf(semanticUrl);
         if (text) return { source_id: "semantic", url: semanticUrl, text, doc_key: docKey };
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // Semantic Scholar failure falls through to the snippet rung
     }
   }
@@ -568,7 +584,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
         const text = htmlToText(html).slice(0, MAX_TEXT_CHARS);
         if (text.length >= 500) return { source_id: "arxiv", url: `https://arxiv.org/html/${arxivId}`, text, doc_key: docKey };
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // A page that fails to convert is skipped and the PDF rung still runs
     }
     tried.push("arxiv pdf");
@@ -578,7 +595,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
         const text = await pdfBytesToText(pdf);
         if (text.length >= 200) return { source_id: "arxiv", url: `https://arxiv.org/pdf/${arxivId}`, text, doc_key: docKey };
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // A PDF that fails to parse is skipped and the next rung still runs
     }
   }
@@ -593,7 +611,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
           return { source_id: "pmc", url: `https://pmc.ncbi.nlm.nih.gov/articles/PMC${pmcid}/`, text, doc_key: docKey };
         }
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // PMC XML that fails to convert is skipped
     }
   }
@@ -612,7 +631,8 @@ export async function fetchDocument(options: LadderOptions): Promise<FetchedDocu
           doc_key: docKey,
         };
       }
-    } catch {
+    } catch (error) {
+      markRateLimited(error, tried);
       // Snippet search is best effort and never blocks the ladder result
     }
   } else {

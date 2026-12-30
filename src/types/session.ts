@@ -163,6 +163,26 @@ export interface Venue {
   /** How the author can publish at zero cost, for example no-APC open access. */
   fee_route?: string;
   deadline_verified?: string;
+  openalex_id?: string;
+  issn?: string;
+  type?: string;
+  publisher?: string;
+  is_oa?: boolean;
+  is_in_doaj?: boolean;
+  apc_usd?: number | null;
+  homepage_url?: string;
+  prior_work_rows?: number;
+}
+
+/**
+ * Idea-stage check: which idea terms appear in the closest prior works and which appear in none of them. Lexical only, never a novelty score.
+ */
+export interface IdeaCheck {
+  idea_terms: string[];
+  covered_terms: string[];
+  gap_terms: string[];
+  rows_checked: number;
+  note: string;
 }
 
 export interface AiUse {
@@ -194,6 +214,7 @@ export interface Session {
   venues: Venue[];
   ai_use: AiUse[];
   reports: Reports;
+  idea_check?: IdeaCheck;
 }
 
 /**
@@ -372,7 +393,23 @@ export const SessionSchema = z.object({
     fit: z.string().optional(),
     fee_route: z.string().optional(),
     deadline_verified: z.string().optional(),
+    openalex_id: z.string().optional(),
+    issn: z.string().optional(),
+    type: z.string().optional(),
+    publisher: z.string().optional(),
+    is_oa: z.boolean().optional(),
+    is_in_doaj: z.boolean().optional(),
+    apc_usd: z.number().nullable().optional(),
+    homepage_url: z.string().optional(),
+    prior_work_rows: z.number().optional(),
   }).loose()),
+  idea_check: z.object({
+    idea_terms: z.array(z.string()),
+    covered_terms: z.array(z.string()),
+    gap_terms: z.array(z.string()),
+    rows_checked: z.number(),
+    note: z.string(),
+  }).loose().optional(),
   ai_use: z.array(z.object({
     section: z.string(),
     drafted_by: z.enum(["human", "agent", "mixed"]),

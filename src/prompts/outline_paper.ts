@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 import { existsSync } from "node:fs";
-import type { McpServer } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, type McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { loadOrCreateSession, sessionPath } from "../util/session.js";
 import { WRITING_RULES, formatPriorWorkRows, sessionHeader, sessionIdArg } from "./common.js";
@@ -28,11 +28,11 @@ export function registerOutlinePaper(server: McpServer): void {
     },
     ({ session_id }) => {
       if (!existsSync(sessionPath(session_id))) {
-        throw new Error(`Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
       }
       const session = loadOrCreateSession(session_id);
       if (!session.idea?.trim() && !session.title?.trim()) {
-        throw new Error(`Session "${session_id}" has no idea paragraph yet. Run find_prior_work with the idea first.`);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Session "${session_id}" has no idea paragraph yet. Run find_prior_work with the idea first.`);
       }
       const text = [
         "You are PaperRaid's co-writer. This turn produces the paper outline only, no prose.",

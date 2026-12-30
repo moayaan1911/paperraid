@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 import { existsSync } from "node:fs";
-import type { McpServer } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, type McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { loadOrCreateSession, sessionPath } from "../util/session.js";
 import { WRITING_RULES, formatEvidenceRows, formatPriorWorkRows, sessionHeader, sessionIdArg } from "./common.js";
@@ -28,11 +28,11 @@ export function registerDraftRelatedWork(server: McpServer): void {
     },
     ({ session_id }) => {
       if (!existsSync(sessionPath(session_id))) {
-        throw new Error(`Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
       }
       const session = loadOrCreateSession(session_id);
       if (session.prior_work.length === 0 && session.evidence.length === 0) {
-        throw new Error(
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, 
           `Session "${session_id}" has no prior-work rows yet: run find_prior_work first, so the related-work section has real works to cite.`,
         );
       }

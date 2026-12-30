@@ -3,7 +3,7 @@
  * @author moayaan.eth
  */
 import { existsSync } from "node:fs";
-import type { McpServer } from "@modelcontextprotocol/server";
+import { ProtocolError, ProtocolErrorCode, type McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { loadOrCreateSession, sessionPath } from "../util/session.js";
 import {
@@ -44,7 +44,7 @@ export function registerDraftSection(server: McpServer): void {
     },
     ({ session_id, section }) => {
       if (!existsSync(sessionPath(session_id))) {
-        throw new Error(`Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown session "${session_id}". Run find_prior_work or load_paper first.`);
       }
       const session = loadOrCreateSession(session_id);
       const safeSection = cell(section, MAX_SECTION_NAME_CHARS);

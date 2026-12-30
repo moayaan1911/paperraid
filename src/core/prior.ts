@@ -2,8 +2,9 @@
  * @notice Prior work finder: queries OpenAlex, Semantic Scholar and arXiv from an idea paragraph or title, merges and dedupes the hits by DOI (normalised title as fallback), ranks them by shared query terms, and stores the top-k in the session.
  * @author moayaan.eth
  */
-import type { Session } from "../types/session.js";
+import type { IdeaCheck, Session } from "../types/session.js";
 import { normaliseDoi } from "./check.js";
+import { computeIdeaCheck } from "./ideas.js";
 import { openalexSearchWorks, type OpenAlexSearchHit } from "../sources/openalex.js";
 import { semanticSearchPapers, type SemanticSearchHit } from "../sources/semantic.js";
 import { arxivSearch, type ArxivSearchHit } from "../sources/arxiv.js";
@@ -78,6 +79,7 @@ export interface PriorWorkSummary {
   merged: number;
   saved: number;
   rows: PriorWorkRow[];
+  idea_check: IdeaCheck;
   notes: string[];
 }
 
@@ -390,6 +392,12 @@ export async function findPriorWork(session: Session, options: PriorWorkSearchOp
     }));
   }
 
+  const ideaCheck = computeIdeaCheck(
+    terms,
+    merged.slice(0, limit).map((candidate) => ({ title: candidate.title, abstract: candidate.abstract })),
+  );
+  if (rows.length > 0) session.idea_check = ideaCheck;
+
   const notes: string[] = [];
   notes.push(PRIOR_WORK_UNTRUSTED_NOTICE);
   if (skippedNoDoi > 0) notes.push(`skipped ${skippedNoDoi} hits with no DOI (nothing citable to store)`);
@@ -409,6 +417,7 @@ export async function findPriorWork(session: Session, options: PriorWorkSearchOp
     merged: merged.length,
     saved: rows.length,
     rows,
+    idea_check: ideaCheck,
     notes,
   };
 }
