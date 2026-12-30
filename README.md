@@ -241,9 +241,26 @@ Repo map: `src/tools` (8 MCP tools), `src/core` (gate, ledger, check, drafts, ve
 
 <br>
 
-## Built by
+## 👨‍💻 About the Developer
 
-MD Ayaan Siddiqui ([moayaan.com](https://moayaan.com)) with Hermes Agent (Nous Research) on DeepSeek V4 Flash. The agent wrote the code, the tests and the docs from the brief in `AGENTS.md`; the owner directed, reviewed and ran every git command, publish and deploy. Every step started with firecrawl research against official docs. The whole dev flow is in [DEV.md](https://github.com/moayaan1911/paperraid/blob/main/DEV.md).
+<p align="center">
+  <img src="https://emerald-dizzy-stoat-639.mypinata.cloud/ipfs/bafkreiblp6uoh274nzffbcos6d4cxql3zj7lu7z6xvkdhytbd3aqotjsh4?pinataGatewayToken=DFsUmTMRXBF_0KmYgSHbz1ipOKWFjv_rjyvxjq_vHNcdnP0KeJ64G8QQlgmhZyo8" alt="Mohammad Ayaan Siddiqui" width="200" />
+</p>
+
+Assalamualaikum guys, myself Mohammad Ayaan Siddiqui. I’m an **AI Forward Deployed Engineer** with over 2 years of engineering experience across AI tooling, Web3 and full-stack, building MCP servers, agent workflows and LLM-powered features that ship. 🚀
+
+- Research Intern at a Hong Kong-based crypto firm 🇭🇰
+- Founding Engineer at a Netherlands-based Web3 data firm 🇳🇱
+- Full Stack Intern at a Singapore-based crypto hardware wallet firm 🇸🇬
+- Blockchain Developer at a US-based Bitcoin DeFi project 🇺🇸
+- MBA in Blockchain Management from University of Studies Guglielmo Marconi, Italy 🇮🇹
+- PG Diploma in Blockchain Management from Cambridge International Qualifications (CIQ) 🇬🇧
+- Published 2 pre-peer reviewed research papers and a Solidity ebook 📚
+- Currently exploring further Academic Research, AI Engineering and Smart Contract Security💻
+
+Let’s connect and build something epic! Find me at [moayaan.com](https://moayaan.com) or on [X @moayaan1911](https://x.com/moayaan1911)
+
+---
 
 <br>
 

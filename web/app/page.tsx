@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { InstallTabs } from "@/components/install-tabs";
 import { LogoMark } from "@/components/logo";
+import { ExternalLink, Github, Info, Scale } from "lucide-react";
 import { GITHUB_URL, INSTALL_COMMAND, YOUTUBE_EMBED_URL, YOUTUBE_URL, ledgerExample, loopSteps, prompts, stats, tools } from "@/lib/content";
+
+const LICENSE_URL = "https://github.com/moayaan1911/paperraid/blob/main/LICENSE";
 
 const NAV_LINKS = [
   { href: "#loop", label: "Loop" },
@@ -10,23 +13,47 @@ const NAV_LINKS = [
   { href: "#prompts", label: "Prompts" },
   { href: "#ledger", label: "Ledger" },
   { href: "#install", label: "Install" },
+  { href: "#demo", label: "Demo" },
 ];
 
-const JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "PaperRaid",
-  description:
-    "Copilot for Research Publications. An MCP server that takes a paper from idea to submission: prior work, outline, drafts, verified citations, revision, venue.",
-  url: "https://paperraid.vercel.app",
-  applicationCategory: "DeveloperApplication",
-  operatingSystem: "Any",
-  isAccessibleForFree: true,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  license: "https://github.com/moayaan1911/paperraid/blob/main/LICENSE",
-  author: { "@type": "Person", name: "MD Ayaan Siddiqui", url: "https://moayaan.com" },
-  sameAs: ["https://github.com/moayaan1911/paperraid", "https://www.npmjs.com/package/paperraid", "https://youtu.be/njFT0Y03Gt8"],
-};
+const JSON_LD = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "PaperRaid",
+    description:
+      "Copilot for Research Publications. An MCP server that takes a paper from idea to submission: prior work, outline, drafts, verified citations, revision, venue.",
+    url: "https://paperraid.vercel.app",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Any",
+    softwareVersion: "1.0.0",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    license: LICENSE_URL,
+    downloadUrl: "https://www.npmjs.com/package/paperraid",
+    codeRepository: GITHUB_URL,
+    programmingLanguage: "TypeScript",
+    runtimePlatform: "Node.js 22 or newer",
+    screenshot: "https://paperraid.vercel.app/og.png",
+    featureList: tools.map((tool) => tool.name),
+    author: { "@type": "Person", name: "MD Ayaan Siddiqui", url: "https://moayaan.com" },
+    sameAs: [
+      "https://github.com/moayaan1911/paperraid",
+      "https://www.npmjs.com/package/paperraid",
+      "https://youtu.be/njFT0Y03Gt8",
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "PaperRaid",
+    url: "https://paperraid.vercel.app",
+    description:
+      "PaperRaid is an MCP server that turns a coding agent into a research co-pilot: prior work, drafts, verified citations, evidence ledger, venue shortlist, submission report.",
+    inLanguage: "en",
+    author: { "@type": "Person", name: "MD Ayaan Siddiqui", url: "https://moayaan.com" },
+  },
+];
 
 export default function Home() {
   return (
@@ -71,9 +98,13 @@ function SiteHeader() {
         </nav>
         <a
           href={GITHUB_URL}
-          className="rounded-lg border border-rule px-3 py-1.5 text-sm text-ink-2 transition-colors hover:border-ink hover:text-ink"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-sm text-ink-2 transition-colors hover:border-ink hover:text-ink"
         >
+          <Github className="h-4 w-4" aria-hidden="true" />
           GitHub
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>
     </header>
@@ -427,6 +458,15 @@ function DemoSection() {
   );
 }
 
+function EthMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true" focusable="false">
+      <path d="M12 2.2 5.6 12.4 12 16.2l6.4-3.8L12 2.2Z" fill="currentColor" opacity="0.85" />
+      <path d="M12 17.4 5.6 13.6 12 21.8l6.4-8.2L12 17.4Z" fill="currentColor" opacity="0.6" />
+    </svg>
+  );
+}
+
 function SiteFooter() {
   return (
     <footer className="border-t border-rule">
@@ -436,17 +476,49 @@ function SiteFooter() {
             <LogoMark className="h-7 w-7" />
             <span className="font-serif text-2xl leading-none">PaperRaid</span>
           </div>
-          <p className="mt-3 max-w-md text-sm leading-6 text-ink-3">
-            Not a replacement for peer review. The ledger proves a quote exists in the fetched source; it does not
-            prove the judgement is right.
+          <p className="mt-3 flex max-w-md items-start gap-2 text-xs italic leading-5 text-ink-3">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Not a replacement for peer review. The ledger proves a quote exists in the fetched source; it does not
+              prove the judgement is right.
+            </span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
-          <a href={GITHUB_URL} className="underline decoration-rule underline-offset-4 hover:decoration-ink">
-            GitHub
-          </a>
-          <span className="text-ink-3">MIT License</span>
-          <span className="text-ink-3">Zero API keys, zero cost</span>
+        <div className="flex flex-col gap-3 text-sm text-ink-2 md:items-end">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+            >
+              <Github className="h-4 w-4" aria-hidden="true" />
+              GitHub
+            </a>
+            <a
+              href={LICENSE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-ink-3 underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+            >
+              <Scale className="h-4 w-4" aria-hidden="true" />
+              MIT License
+            </a>
+            <span className="text-ink-3">Zero API keys, zero cost</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-xs text-ink-3">
+            Built by
+            <a
+              href="https://moayaan.com"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+            >
+              <EthMark />
+              moayaan.eth
+              <EthMark />
+            </a>
+          </div>
         </div>
       </div>
     </footer>

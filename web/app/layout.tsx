@@ -45,8 +45,10 @@ export const metadata: Metadata = {
     "peer review",
   ],
   alternates: { canonical: "/" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
   openGraph: {
     type: "website",
+    locale: "en_US",
     url: SITE,
     siteName: "PaperRaid",
     title: TITLE,
@@ -56,6 +58,7 @@ export const metadata: Metadata = {
         url: "/og.png",
         width: 1200,
         height: 630,
+        type: "image/png",
         alt: "PaperRaid - Copilot for Research Publications",
       },
     ],
@@ -66,6 +69,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     images: ["/og.png"],
     creator: "@moayaan1911",
+    site: "@moayaan1911",
   },
 };
 
