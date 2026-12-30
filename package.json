@@ -1,6 +1,6 @@
 {
   "name": "paperraid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Copilot for Research Publications",
   "type": "module",
   "bin": {
@@ -38,7 +38,7 @@
   ],
   "license": "MIT",
   "author": "MD Ayaan Siddiqui <moayaan.eth@gmail.com> (https://moayaan.com)",
-  "homepage": "https://github.com/moayaan1911/paperraid#readme",
+  "homepage": "https://paperraid.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/moayaan1911/paperraid.git"

@@ -26,7 +26,7 @@ const JSON_LD = [
     url: "https://paperraid.vercel.app",
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Any",
-    softwareVersion: "1.0.0",
+    softwareVersion: "1.0.1",
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     license: LICENSE_URL,
