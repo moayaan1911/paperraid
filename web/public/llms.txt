@@ -28,3 +28,4 @@ The same server runs in Codex, Cursor, Hermes, OpenCode and OpenClaw. The landin
 - Website: https://paperraid.vercel.app
 - GitHub: https://github.com/moayaan1911/paperraid
 - npm package: https://www.npmjs.com/package/paperraid
+- 37 second live demo video: https://youtu.be/njFT0Y03Gt8

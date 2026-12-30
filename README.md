@@ -16,6 +16,8 @@
 <b>Copilot for Research Publications</b><br>
 From idea to submission: prior work, outline, drafts, verified citations, revision, venue.
 
+<b><a href="https://youtu.be/njFT0Y03Gt8">Watch the 37 second live demo</a></b>
+
 <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#the-loop-idea-to-submission">The loop</a> &nbsp;·&nbsp; <a href="#the-8-tools">Tools</a> &nbsp;·&nbsp; <a href="#prompts">Prompts</a> &nbsp;·&nbsp; <a href="#the-evidence-gate">Evidence gate</a> &nbsp;·&nbsp; <a href="#honest-limits">Honest limits</a> &nbsp;·&nbsp; <a href="https://github.com/moayaan1911/paperraid/blob/main/DEV.md">DEV.md</a>
 
 </div>

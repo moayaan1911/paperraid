@@ -98,5 +98,5 @@ Vercel, root directory `web` (the repo root has no Next config). Push to `main` 
 ## Notes
 
 - The hero numbers and every claim on the page mirror the root README and the real code. Do not add a number the repo did not measure.
-- The demo section is a placeholder until the walkthrough video lands.
+- The demo section embeds the 37 second live demo from YouTube (https://youtu.be/njFT0Y03Gt8); the URL and embed URL live in `lib/content.ts` (`YOUTUBE_URL`, `YOUTUBE_EMBED_URL`).
 - The 1200x630 `public/og.png` was regenerated for the new R icon and the 8 tool count.

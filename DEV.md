@@ -90,7 +90,7 @@ Wiped the 0.1.7 code. New `package.json` (ESM, Node >= 22, bin `paperraid-mcp`),
 
 4D planted-error benchmark (`benchmark/planted-errors.mjs`): 17 planted errors and 10 clean controls through the real core functions with mocked Crossref and DataCite payloads. Catch rate 100 percent (17/17), false positive rate 0 percent (0/10). The harness itself was verified by mutating the compiled code seven ways: every mutation makes the benchmark fail and name the missed item. CI runs it after the tests.
 
-4E docs, diagrams and this file: README, DEV.md, web/README.md, the icon set in `assets/`, the banner and three diagrams, all rendered from source HTML with the same Scholar palette as the site. The demo video is a separate 4E item and lands in `.demovideo/` (gitignored).
+4E docs, diagrams and this file: README, DEV.md, web/README.md, the icon set in `assets/`, the banner and three diagrams, all rendered from source HTML with the same Scholar palette as the site. The demo video is a separate 4E item: the 37 second terminal-first live demo sits at `assets/demo.mp4` (excluded from the npm tarball) and is published at https://youtu.be/njFT0Y03Gt8, embedded in the landing page demo section.
 
 4F feedback items: item 1 (error handling on rate limits and quotas) was done under SORMI 4. Later feedback lands here as one line per item.
 
@@ -150,7 +150,7 @@ None. PaperRaid needs no API key and the repo has no `.env`. Optional values (`P
 ## 10. Roadmap
 
 - Step 5: npm 1.0.0 publish, Vercel deploy, fresh install verify.
-- Demo video in `.demovideo/` (built with OpenMotion, gitignored).
+- Demo video: 37 second live demo at `assets/demo.mp4`, published at https://youtu.be/njFT0Y03Gt8.
 - After ship: HTML report output, GitHub Action around the gate, more review personas.
 
 ## 11. Credits and AI use

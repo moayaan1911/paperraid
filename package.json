@@ -11,7 +11,8 @@
     "!dist/test",
     "!dist/**/*.map",
     "README.md",
-    "assets"
+    "assets",
+    "!assets/demo.mp4"
   ],
   "engines": {
     "node": ">=22"

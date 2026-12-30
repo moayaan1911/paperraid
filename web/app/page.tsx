@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { InstallTabs } from "@/components/install-tabs";
 import { LogoMark } from "@/components/logo";
-import { GITHUB_URL, INSTALL_COMMAND, ledgerExample, loopSteps, prompts, stats, tools } from "@/lib/content";
+import { GITHUB_URL, INSTALL_COMMAND, YOUTUBE_EMBED_URL, YOUTUBE_URL, ledgerExample, loopSteps, prompts, stats, tools } from "@/lib/content";
 
 const NAV_LINKS = [
   { href: "#loop", label: "Loop" },
@@ -25,7 +25,7 @@ const JSON_LD = {
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   license: "https://github.com/moayaan1911/paperraid/blob/main/LICENSE",
   author: { "@type": "Person", name: "MD Ayaan Siddiqui", url: "https://moayaan.com" },
-  sameAs: ["https://github.com/moayaan1911/paperraid", "https://www.npmjs.com/package/paperraid"],
+  sameAs: ["https://github.com/moayaan1911/paperraid", "https://www.npmjs.com/package/paperraid", "https://youtu.be/njFT0Y03Gt8"],
 };
 
 export default function Home() {
@@ -398,12 +398,30 @@ function DemoSection() {
           One run, from an idea paragraph to the report
         </h2>
         <p className="mt-4 max-w-2xl text-ink-2">
-          A short walkthrough of the loop inside a real agent session: prior work, draft, evidence gate, reference
-          check and the draft diff.
+          A 37 second live demo inside a real terminal session: one command to install, prior work with an idea
+          check, load and check a LaTeX paper, the evidence gate, and the report.
         </p>
-        <div className="mt-10 flex aspect-video items-center justify-center rounded-2xl border border-dashed border-rule bg-paper-2/40">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-3">Walkthrough video coming soon</p>
+        <div className="mt-10 overflow-hidden rounded-2xl border border-rule bg-paper-2/40">
+          <iframe
+            src={YOUTUBE_EMBED_URL}
+            title="PaperRaid - Copilot for Research Publications, 37 second live demo"
+            className="aspect-video w-full"
+            loading="lazy"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
         </div>
+        <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-3">
+          <a
+            href={YOUTUBE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="cursor-pointer underline decoration-rule underline-offset-4 transition-colors hover:text-ink"
+          >
+            Watch on YouTube
+          </a>
+        </p>
       </div>
     </section>
   );

@@ -5,6 +5,10 @@
 
 export const GITHUB_URL = "https://github.com/moayaan1911/paperraid";
 
+export const YOUTUBE_URL = "https://youtu.be/njFT0Y03Gt8";
+
+export const YOUTUBE_EMBED_URL = "https://www.youtube.com/embed/njFT0Y03Gt8";
+
 export const INSTALL_COMMAND = "claude mcp add paperraid -- npx -y paperraid";
 
 export const stats = [
